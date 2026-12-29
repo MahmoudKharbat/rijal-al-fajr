@@ -1,0 +1,169 @@
+rules_version = '2';
+
+// This file IS the server: every rule that must hold lives here, not in the app.
+//
+// attendance/{season}_{date}_{student} is the source of truth; its id makes a second
+// check-in on the same day impossible. boards/{viewToken} is a per-student summary
+// (list of dates) that must change in the same commit as the attendance record.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function path(col, id) { return /databases/$(db)/documents/$(col)/$(id); }
+
+    // ---- who ----
+    function signedIn() { return request.auth != null; }
+    function me() { return get(path('users', request.auth.uid)).data; }
+    // 'owner' is the bootstrap admin. That uid can only be created with the Firebase CLI.
+    function isAdmin() {
+      return signedIn() && (request.auth.uid == 'owner' || (me().active == true && me().role == 'admin'));
+    }
+    function isStaff() {
+      return signedIn() && (request.auth.uid == 'owner'
+        || (me().active == true && me().role in ['admin', 'stamper']));
+    }
+
+    // ---- lookups ----
+    function season() { return get(path('seasons', '2026')).data; }
+    function student(id) { return get(path('students', id)).data; }
+    function boardAfter(studentId) { return getAfter(path('boards', student(studentId).viewToken)).data; }
+    function attId(date, studentId) { return '2026_' + date + '_' + studentId; }
+
+    // A new audit entry by this user is part of the same commit.
+    function audited(id) {
+      return id is string && id != ''
+        && !exists(path('audit', id))
+        && getAfter(path('audit', id)).data.actor == request.auth.uid;
+    }
+    function auditedWithReason(id) {
+      return audited(id) && getAfter(path('audit', id)).data.reason.size() > 0;
+    }
+
+    // ---- time (season runs entirely in winter time, so the offset is fixed) ----
+    function local(t) { return t + duration.value(season().utcOffsetMin, 'm'); }
+    function day(s) {
+      return timestamp.date(int(s.split('-')[0]), int(s.split('-')[1]), int(s.split('-')[2]));
+    }
+    function inSeason(s) {
+      return s is string && s.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && day(s) >= day(season().startDate) && day(s) <= day(season().endDate)
+        && int(s.split('-')[1]) == day(s).month() && int(s.split('-')[2]) == day(s).day();
+    }
+    function minuteOfDay(t) { return local(t).hours() * 60 + local(t).minutes(); }
+
+    match /seasons/{id} {
+      allow read: if isStaff();
+      allow create: if signedIn() && request.auth.uid == 'owner' && id == '2026';
+      allow update: if isAdmin() && audited(request.resource.data.auditId);
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.role in ['admin', 'stamper']
+        && request.resource.data.active is bool
+        && audited(request.resource.data.auditId);
+    }
+
+    match /students/{id} {
+      allow read: if isStaff();
+      allow create, update: if isAdmin()
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0 && request.resource.data.fullName.size() <= 100
+        && request.resource.data.grade is string && request.resource.data.grade.size() <= 40
+        && request.resource.data.active is bool
+        && request.resource.data.cardToken.size() >= 22
+        && request.resource.data.viewToken.size() >= 22
+        && request.resource.data.cardToken != request.resource.data.viewToken
+        && audited(request.resource.data.auditId);
+    }
+
+    // Phone numbers are separate so stampers never receive them.
+    match /contacts/{studentId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['phone', 'auditId'])
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
+        && audited(request.resource.data.auditId);
+    }
+
+    match /attendance/{id} {
+      function base(d) {
+        return id == attId(d.date, d.studentId)
+          && d.keys().hasOnly(['studentId', 'date', 'method', 'recordedBy', 'scannedAt', 'createdAt', 'card', 'auditId'])
+          && d.recordedBy == request.auth.uid
+          && d.createdAt == request.time
+          && inSeason(d.date)
+          && boardAfter(d.studentId).dates.hasAny([d.date]);
+      }
+      function liveCheckIn(d) {
+        return isStaff()
+          && (season().locked == false || isAdmin())
+          && student(d.studentId).active == true
+          && (d.method == 'manual' || (d.method == 'qr' && d.card == student(d.studentId).cardToken))
+          && d.scannedAt is timestamp
+          && d.scannedAt > request.time - duration.value(10, 'm')
+          && d.scannedAt < request.time + duration.value(10, 'm')
+          && local(d.scannedAt).date() == day(d.date)
+          && minuteOfDay(d.scannedAt) >= season().opensMin
+          && minuteOfDay(d.scannedAt) <= season().closesMin;
+      }
+      function adminEntry(d) {
+        return isAdmin()
+          && day(d.date) <= local(request.time)
+          && ((d.method == 'import' && audited(d.auditId))
+            || (d.method == 'correction' && auditedWithReason(d.auditId)));
+      }
+      function removedFromBoard() {
+        return !boardAfter(resource.data.studentId).dates.hasAny([resource.data.date]);
+      }
+      function ownCheckInToday() {
+        return isStaff() && season().locked == false
+          && resource.data.recordedBy == request.auth.uid
+          && resource.data.method in ['qr', 'manual']
+          && day(resource.data.date) == local(request.time).date()
+          && audited(boardAfter(resource.data.studentId).auditId);
+      }
+
+      allow read: if isStaff();
+      allow create: if base(request.resource.data)
+        && (liveCheckIn(request.resource.data) || adminEntry(request.resource.data));
+      // No updates, ever: this is what rejects a duplicate check-in.
+      allow delete: if removedFromBoard()
+        && (ownCheckInToday()
+          || (isAdmin() && auditedWithReason(boardAfter(resource.data.studentId).auditId)));
+    }
+
+    match /boards/{viewToken} {
+      function added(o, n) {
+        return n.dates.size() == o.dates.size() + 1
+          && n.dates.toSet() == o.dates.toSet().union([n.lastDate].toSet())
+          && n.auditId == o.auditId
+          && !exists(path('attendance', attId(n.lastDate, o.studentId)))
+          && existsAfter(path('attendance', attId(n.lastDate, o.studentId)));
+      }
+      function removed(o, n) {
+        return n.dates.size() == o.dates.size() - 1
+          && o.dates.toSet() == n.dates.toSet().union([n.lastDate].toSet())
+          && audited(n.auditId)
+          && exists(path('attendance', attId(n.lastDate, o.studentId)))
+          && !existsAfter(path('attendance', attId(n.lastDate, o.studentId)));
+      }
+      allow read: if isStaff();
+      allow create: if isAdmin() && audited(request.resource.data.auditId) && request.resource.data.dates == [];
+      allow update: if (isAdmin() && audited(request.resource.data.auditId))
+        || (isStaff()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dates', 'lastDate', 'auditId'])
+          && (added(resource.data, request.resource.data) || removed(resource.data, request.resource.data)));
+    }
+
+    match /audit/{id} {
+      allow read: if isAdmin();
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(['actor', 'actorName', 'action', 'entity', 'before', 'after', 'reason', 'createdAt'])
+        && request.resource.data.actor == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 500
+        && (isAdmin() || request.resource.data.action == 'undo');
+    }
+  }
+}

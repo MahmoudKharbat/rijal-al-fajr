@@ -1,0 +1,37 @@
+{
+  "name": "rijal-al-fajr",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:local": "VITE_EMULATOR=1 vite",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-fajr",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "firebase emulators:exec --only firestore --project demo-fajr \"vitest run\""
+  },
+  "dependencies": {
+    "@fontsource-variable/cairo": "^6.0.0",
+    "firebase": "^13.5.1",
+    "papaparse": "^5.7.2",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "read-excel-file": "^9.3.33",
+    "zxing-wasm": "^3.1.9"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/node": "^26.6.12",
+    "@types/papaparse": "^5.5.3",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}
