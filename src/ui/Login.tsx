@@ -6,6 +6,7 @@ import { errorText } from './errors'
 export function Login() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [visible, setVisible] = useState(false)
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
@@ -21,9 +22,15 @@ export function Login() {
         <label>اسم المستخدم
           <input name="username" dir="ltr" autoCapitalize="none" autoCorrect="off" autoComplete="username" required />
         </label>
-        <label>كلمة المرور
-          <input name="password" type="password" dir="ltr" autoComplete="current-password" required />
-        </label>
+        <div className="field">
+          <label htmlFor="password">كلمة المرور</label>
+          <div className="password">
+            <input id="password" name="password" type={visible ? 'text' : 'password'} dir="ltr"
+              autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="current-password" required />
+            <button type="button" aria-controls="password" aria-label={visible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+              onClick={() => setVisible(!visible)}>{visible ? 'إخفاء' : 'إظهار'}</button>
+          </div>
+        </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? 'جارٍ الدخول…' : 'دخول'}</button>
       </form>
