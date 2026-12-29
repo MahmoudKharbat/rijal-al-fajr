@@ -195,3 +195,35 @@ describe('permissions', () => {
     await assertFails(updateDoc(doc(db, 'students', s.id), { fullName: 'no audit' }))
   })
 })
+
+describe('deleting a student', () => {
+  const left = async () => Promise.all(['students', 'contacts', 'boards', 'attendance']
+    .map(async (c) => (await getDocs(collection(as(A.uid), c))).size))
+
+  it('removes everything for a full 56-day student, keeps others, and logs it', async () => {
+    const s = await student()
+    await ops.addStudents(as(A.uid), A, [{ fullName: 'طالب آخر', grade: '5', phone: '' }])
+    const other = (await getDocs(collection(as(A.uid), 'students'))).docs.find((d) => d.id !== s.id)!
+    await ops.addDates(as(A.uid), A, { id: other.id, ...other.data() } as Student, [start], 'import')
+    await ops.addDates(as(A.uid), A, s, Array.from({ length: 56 }, (_, i) => addDays(start, i)), 'import')
+    await ops.deleteStudent(as(A.uid), A, s, 'سُجّل مرتين')
+    expect(await left()).toEqual([1, 1, 1, 1])
+    const log = (await audits()).find((a) => a.action === 'delete-student')!
+    expect([log.reason, log.before.name, log.before.dates.length]).toEqual(['سُجّل مرتين', s.fullName, 56])
+    await assertFails(ops.checkIn(as(S1.uid), S1, s, 'qr', today))
+  })
+  it('is refused for stampers and without a reason', async () => {
+    const s = await student()
+    await ops.checkIn(as(S1.uid), S1, s, 'qr', today)
+    await assertFails(ops.deleteStudent(as(S1.uid), S1, s, 'x'))
+    await assertFails(ops.deleteStudent(as(A.uid), A, s, ''))
+    expect(await left()).toEqual([1, 1, 1, 1])
+  })
+  it('cannot be done in parts or without the audit entry', async () => {
+    const s = await student(), db = as(A.uid)
+    await assertFails(deleteDoc(doc(db, 'students', s.id)))
+    await assertFails(deleteDoc(doc(db, 'contacts', s.id)))
+    await assertFails(deleteDoc(doc(db, 'boards', s.viewToken)))
+    expect(await left()).toEqual([1, 1, 1, 0])
+  })
+})

@@ -2,7 +2,7 @@ import QRCode from 'qrcode'
 import { type FormEvent, useEffect, useState } from 'react'
 import { boxNumber, dayName, shortDate } from '../lib/dates'
 import { db } from '../lib/firebase'
-import { addDates, addStudents, getPhone, reissueCard, removeAttendance, updateStudent } from '../lib/ops'
+import { addDates, addStudents, deleteStudent, getPhone, reissueCard, removeAttendance, updateStudent } from '../lib/ops'
 import { useData, useDates, useNow } from '../lib/store'
 import type { Student } from '../lib/types'
 import { cardLink, whatsappLink, whatsappNumber } from '../lib/whatsapp'
@@ -20,7 +20,7 @@ export function StudentPage({ id }: { id: string }) {
       <a className="back" href="#/students">الطلاب</a>
       <h1>{student ? student.fullName : 'طالب جديد'}</h1>
       <StudentForm student={student} onPhone={setPhone} />
-      {student && <><Corrections student={student} /><CardCode student={student} phone={phone} /></>}
+      {student && <><Corrections student={student} /><CardCode student={student} phone={phone} /><DeleteStudent student={student} /></>}
     </>
   )
 }
@@ -140,6 +140,43 @@ function CardCode({ student, phone }: { student: Student; phone?: string }) {
             <div className="row">
               <button className="danger" disabled={busy || !reason.trim()}>إلغاء القديمة وإصدار بديلة</button>
               <button type="button" onClick={close}>رجوع</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function DeleteStudent({ student }: { student: Student }) {
+  const { actor } = useData()
+  const dates = useDates(student.id)
+  const [asking, setAsking] = useState(false)
+  const [reason, setReason] = useState('')
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function remove(e: FormEvent) {
+    e.preventDefault()
+    const leave = leaveTo()
+    setBusy(true); setStatus('')
+    try { await deleteStudent(db, actor, student, reason.trim()); leave('#/students') }
+    catch (err) { setStatus(errorText(err)); setBusy(false) }
+  }
+  return (
+    <section>
+      <h2>حذف الطالب</h2>
+      <p className="hint">إذا توقف الطالب عن المشاركة فقط، أزل علامة «مشارك في المسابقة» أعلاه ليبقى حضوره محفوظًا.</p>
+      <div className="row"><button className="danger" onClick={() => setAsking(true)}>حذف الطالب</button></div>
+      {asking && (
+        <div className="dialog" role="dialog" aria-modal="true" aria-label="حذف الطالب">
+          <form onSubmit={remove}>
+            <p>حذف <b>{student.fullName}</b> نهائيًا؟ سيُحذف رقم الهاتف والبطاقة وسجل الحضور (عدد الأيام: {dates.length})، ولا يمكن التراجع من التطبيق.</p>
+            <label>السبب<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} required autoFocus /></label>
+            {status && <p className="error" role="alert">{status}</p>}
+            <div className="row">
+              <button className="danger" disabled={busy || !reason.trim()}>{busy ? 'جارٍ الحذف…' : 'حذف نهائي'}</button>
+              <button type="button" disabled={busy} onClick={() => { setAsking(false); setReason(''); setStatus('') }}>رجوع</button>
             </div>
           </form>
         </div>

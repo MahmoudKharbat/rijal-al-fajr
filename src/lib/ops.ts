@@ -135,6 +135,24 @@ export async function updateStudent(
   await batch.commit()
 }
 
+/** Permanently removes a student with their phone number, card and attendance. Only the audit entry stays. */
+export async function deleteStudent(db: Firestore, actor: Actor, student: Student, reason: string) {
+  await runTransaction(db, async (tx) => {
+    const ref = doc(db, 'students', student.id), boardRef = doc(db, 'boards', student.viewToken)
+    // Reading the summary here makes a check-in at the same moment restart this, so no record is left behind.
+    const board = await tx.get(boardRef)
+    if (!board.exists()) return
+    const dates = [...(board.data().dates as string[])].sort()
+    for (const date of dates) tx.delete(doc(db, 'attendance', attendanceId(date, student.id)))
+    tx.delete(boardRef)
+    tx.delete(doc(db, 'contacts', student.id))
+    tx.delete(ref)
+    // The rules and the daily backup both look for this exact id.
+    tx.set(doc(db, 'audit', `delete-student_${student.id}`), auditEntry(actor, 'delete-student', ref.path,
+      { name: student.fullName, grade: student.grade, dates }, null, reason))
+  })
+}
+
 /** Cancels a lost card: the old code stops working and attendance is untouched. */
 export async function reissueCard(db: Firestore, actor: Actor, student: Student, reason: string) {
   await runTransaction(db, async (tx) => {

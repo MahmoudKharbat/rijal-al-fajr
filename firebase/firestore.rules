@@ -37,6 +37,14 @@ service cloud.firestore {
       return audited(id) && getAfter(path('audit', id)).data.reason.size() > 0;
     }
 
+    // Deleting a student removes everything about them in one commit, and always leaves
+    // an audit entry with a reason. Its id is fixed because a delete carries no data.
+    function deletingStudent(id) {
+      return isAdmin()
+        && auditedWithReason('delete-student_' + id)
+        && !existsAfter(path('students', id));
+    }
+
     // ---- time (season runs entirely in winter time, so the offset is fixed) ----
     function local(t) { return t + duration.value(season().utcOffsetMin, 'm'); }
     function day(s) {
@@ -75,6 +83,9 @@ service cloud.firestore {
         && request.resource.data.viewToken.size() >= 22
         && request.resource.data.cardToken != request.resource.data.viewToken
         && audited(request.resource.data.auditId);
+      allow delete: if deletingStudent(id)
+        && !existsAfter(path('contacts', id))
+        && !existsAfter(path('boards', resource.data.viewToken));
     }
 
     // Phone numbers are separate so stampers never receive them.
@@ -84,6 +95,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['phone', 'auditId'])
         && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
         && audited(request.resource.data.auditId);
+      allow delete: if deletingStudent(studentId);
     }
 
     match /attendance/{id} {
@@ -128,6 +140,7 @@ service cloud.firestore {
       allow create: if base(request.resource.data)
         && (liveCheckIn(request.resource.data) || adminEntry(request.resource.data));
       // No updates, ever: this is what rejects a duplicate check-in.
+      allow delete: if deletingStudent(resource.data.studentId);
       allow delete: if removedFromBoard()
         && (ownCheckInToday()
           || (isAdmin() && auditedWithReason(boardAfter(resource.data.studentId).auditId)));
@@ -150,6 +163,7 @@ service cloud.firestore {
       }
       allow read: if isStaff();
       allow create: if isAdmin() && audited(request.resource.data.auditId) && request.resource.data.dates == [];
+      allow delete: if deletingStudent(resource.data.studentId);
       allow update: if (isAdmin() && audited(request.resource.data.auditId))
         || (isStaff()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dates', 'lastDate', 'auditId'])
