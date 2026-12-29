@@ -51,6 +51,9 @@ label.check { display: flex; align-items: center; gap: .6rem; }
 .login h1 { text-align: center; margin-bottom: .5rem; }
 .notice { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 2rem; text-align: center; }
 .notice img { width: 110px; }
+.shared { grid-template-columns: minmax(0, 560px); padding: 2rem 1rem; }
+.history { width: 100%; display: grid; gap: .8rem; margin-top: 1rem; }
+.history button { cursor: default; }
 .notice .shared-qr { width: min(80vw, 340px); border: 1.5px solid var(--gold); }
 .whatsapp { background: #0b6b3a; border-color: #0b6b3a; color: #fff; }
 .whatsapp:active { background: #084f2b; }

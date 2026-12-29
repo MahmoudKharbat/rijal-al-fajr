@@ -22,7 +22,10 @@ const loading = <Notice text="جارٍ التحميل…" />
 export function App() {
   const { user, staff } = useSession()
   const route = useRoute()
-  if (route.startsWith('/qr/')) return <Suspense fallback={loading}><SharedCard token={route.split('/')[2]} /></Suspense>
+  if (route.startsWith('/qr/')) {
+    const [, , card, view] = route.split('/')
+    return <Suspense fallback={loading}><SharedCard cardToken={card} viewToken={view} /></Suspense>
+  }
   if (user === undefined) return loading
   if (user === null) return <Login />
   if (staff === undefined) return loading

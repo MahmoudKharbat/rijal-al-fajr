@@ -1,3 +1,5 @@
+import type { Student } from './types'
+
 /** Phone in the form wa.me needs (country code, digits only), or null if it is not a usable mobile number. */
 export function whatsappNumber(phone: string): string | null {
   const ascii = phone.replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x6f0))
@@ -11,10 +13,11 @@ export function whatsappNumber(phone: string): string | null {
   return international && /^[1-9]\d{7,14}$/.test(d) ? d : null
 }
 
-/** The code is after '#', so it is never sent to the web server. The ending keeps WhatsApp from trimming a final - or _. */
-export const cardLink = (appUrl: string, cardToken: string) => `${appUrl}#/qr/${cardToken}/card`
+/** The codes are after '#', so they are never sent to the web server. The ending keeps WhatsApp from trimming a final - or _. */
+export const cardLink = (appUrl: string, s: Pick<Student, 'cardToken' | 'viewToken'>) =>
+  `${appUrl}#/qr/${s.cardToken}/${s.viewToken}/card`
 
 export function whatsappLink(number: string, name: string, link: string): string {
-  const text = `السلام عليكم ورحمة الله\nهذه بطاقة ${name} في مسابقة رجال الفجر.\nافتح الرابط، واحفظ صورة الرمز، وأظهرها عند تسجيل الحضور:\n${link}`
+  const text = `السلام عليكم ورحمة الله\nهذه بطاقة ${name} في مسابقة رجال الفجر.\nافتح الرابط، واحفظ صورة الرمز، وأظهرها عند تسجيل الحضور. وفي الصفحة نفسها سجل الحضور:\n${link}`
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`
 }

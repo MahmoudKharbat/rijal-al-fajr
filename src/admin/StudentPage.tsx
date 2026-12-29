@@ -112,7 +112,7 @@ function CardCode({ student, phone }: { student: Student; phone?: string }) {
   useEffect(() => { void QRCode.toDataURL(student.cardToken, { width: 480, margin: 4, errorCorrectionLevel: 'M' }).then(setSrc) }, [student.cardToken])
   const close = () => { setAsking(false); setReason('') }
   const number = whatsappNumber(phone ?? '')
-  const link = cardLink(location.origin + import.meta.env.BASE_URL, student.cardToken)
+  const link = cardLink(location.origin + import.meta.env.BASE_URL, student)
 
   async function reissue(e: FormEvent) {
     e.preventDefault()

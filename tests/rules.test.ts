@@ -179,10 +179,26 @@ describe('permissions', () => {
     const s = await student()
     for (const db of [as('stranger'), as('gone'), env.unauthenticatedContext().firestore() as unknown as Firestore]) {
       await assertFails(getDocs(collection(db, 'students')))
-      await assertFails(getDoc(doc(db, 'boards', s.viewToken)))
+      await assertFails(getDocs(collection(db, 'boards')))
+      await assertFails(getDoc(doc(db, 'students', s.id)))
+      await assertFails(getDoc(doc(db, 'contacts', s.id)))
       await assertFails(getDocs(collection(db, 'attendance')))
       await assertFails(setDoc(doc(db, 'users', 'stranger'), { role: 'admin', active: true }))
     }
+  })
+  it('a parent with the link can see one history and change nothing', async () => {
+    const s = await student()
+    await ops.addDates(as(A.uid), A, s, [start], 'import')
+    const db = env.unauthenticatedContext().firestore() as unknown as Firestore, ref = doc(db, 'boards', s.viewToken)
+    const seen = (await getDoc(ref)).data()!
+    expect(seen.dates).toEqual([start])
+    expect(Object.keys(seen).sort()).toEqual(['auditId', 'dates', 'grade', 'lastDate', 'name', 'studentId'])
+    await assertSucceeds(getDoc(doc(db, 'seasons', '2026')))
+    await assertFails(getDocs(collection(db, 'seasons')))
+    await assertFails(updateDoc(ref, { dates: [start, today], lastDate: today }))
+    await assertFails(updateDoc(ref, { name: 'x' }))
+    await assertFails(deleteDoc(ref))
+    await assertFails(ops.checkIn(db, { uid: 'x', name: '' }, s, 'qr', today))
   })
   it('admins can manage, but nobody can edit the audit log', async () => {
     const s = await student(), db = as(A.uid)

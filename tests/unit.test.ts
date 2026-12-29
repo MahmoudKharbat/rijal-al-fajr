@@ -103,10 +103,10 @@ describe('WhatsApp', () => {
     for (const p of ['', 'لا يوجد', '04-6311234', '05012345', '0501234567 / 0521234567']) expect(whatsappNumber(p)).toBeNull()
   })
   it('puts the name and the card link in the message', () => {
-    const link = cardLink('https://x.test/app/', 'a'.repeat(21) + '_')
+    const link = cardLink('https://x.test/app/', { cardToken: 'a'.repeat(22), viewToken: 'b'.repeat(21) + '_' })
     const url = new URL(whatsappLink('972501234567', 'أحمد & سامي', link))
     expect(url.pathname).toBe('/972501234567')
     expect(url.searchParams.get('text')).toContain('أحمد & سامي')
-    expect(url.searchParams.get('text')!.endsWith(`#/qr/${'a'.repeat(21)}_/card`)).toBe(true)
+    expect(url.searchParams.get('text')!.endsWith(`#/qr/${'a'.repeat(22)}/${'b'.repeat(21)}_/card`)).toBe(true)
   })
 })

@@ -25,6 +25,8 @@ npm run dev:local
 - `firebase/firestore.rules` is the server: roles, season dates, check-in window, card validity, lock and audit are enforced there.
 - `attendance/{season}_{date}_{student}` is the source of truth. The id makes a second check-in on one day impossible.
 - `boards/{viewToken}` holds each student's list of dates and always changes in the same commit as the attendance record.
+- A student's WhatsApp link (`#/qr/{cardToken}/{viewToken}`) opens a page without a login: the QR and a view-only history.
+  Anyone who has the link can see it. Reissuing a card does not change `viewToken`.
 - `contacts` holds phone numbers and is readable by admins only.
 - `src/lib/ops.ts` contains every write the app makes.
 
@@ -35,4 +37,4 @@ or have the project owner do it in the Firebase console.
 
 ## Status
 Done: login, students, file import, old stamps, scanner, name search, undo, corrections, card and sticker printing, card reissue, sending the card by WhatsApp, deleting a student (admins only).
-Next: offline queue; parent page, leaderboard, export, season lock. Daily backups are in the private repo `rijal-al-fajr-backup`.
+Next: offline queue; leaderboard, export, season lock. Daily backups are in the private repo `rijal-al-fajr-backup`.
