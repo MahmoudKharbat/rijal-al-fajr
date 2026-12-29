@@ -13,6 +13,7 @@ export function Students() {
       <div className="row">
         <a className="btn primary" href="#/students/new">إضافة طالب</a>
         <a className="btn" href="#/students/import">استيراد من ملف</a>
+        {students.some((s) => s.active) && <a className="btn" href="#/students/cards">طباعة البطاقات</a>}
       </div>
       {students.length > 0 && <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالاسم" aria-label="ابحث بالاسم" />}
       {!students.length && <p className="hint">لا يوجد طلاب بعد. أضف طالبًا، أو استورد القائمة من ملف Excel أو CSV.</p>}

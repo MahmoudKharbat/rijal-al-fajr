@@ -135,6 +135,19 @@ export async function updateStudent(
   await batch.commit()
 }
 
+/** Cancels a lost card: the old code stops working and attendance is untouched. */
+export async function reissueCard(db: Firestore, actor: Actor, student: Student, reason: string) {
+  await runTransaction(db, async (tx) => {
+    const ref = doc(db, 'students', student.id)
+    const current = (await tx.get(ref)).data()!.cardToken as string
+    // Another admin already replaced it: do not cancel the card they may have just printed.
+    if (current !== student.cardToken) return
+    const audit = newAudit(db)
+    tx.update(ref, { cardToken: newToken(), oldCards: arrayUnion(current), auditId: audit.id })
+    tx.set(audit, auditEntry(actor, 'reissue-card', ref.path, null, { name: student.fullName }, reason))
+  })
+}
+
 export async function getPhone(db: Firestore, studentId: string): Promise<string> {
   return (await getDoc(doc(db, 'contacts', studentId))).data()?.phone ?? ''
 }

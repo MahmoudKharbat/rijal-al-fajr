@@ -4,6 +4,7 @@ import { boxNumber, dayName, inSeason, localTime, seasonDates, windowState } fro
 import { decodeCsv, parseTable } from '../src/lib/parse-students'
 import { currentStreak, longestStreak } from '../src/lib/streak'
 import { newToken } from '../src/lib/ops'
+import { cardLink, whatsappLink, whatsappNumber } from '../src/lib/whatsapp'
 
 const S = '2026-12-12', E = '2027-02-05'
 
@@ -89,4 +90,23 @@ it('tokens carry 128 bits and do not repeat', () => {
   const t = Array.from({ length: 500 }, newToken)
   expect(new Set(t).size).toBe(500)
   expect(t.every((x) => /^[\w-]{22}$/.test(x))).toBe(true)
+})
+
+describe('WhatsApp', () => {
+  it('turns saved phone numbers into international form', () => {
+    for (const p of ['050-123 4567', '501234567', '+972 50-123-4567', '00972501234567', '972501234567', '+972 (0)50 1234567', '٠٥٠١٢٣٤٥٦٧'])
+      expect(whatsappNumber(p)).toBe('972501234567')
+    expect(whatsappNumber('0591234567')).toBe('970591234567')
+    expect(whatsappNumber('+962791234567')).toBe('962791234567')
+  })
+  it('refuses numbers it cannot be sure about', () => {
+    for (const p of ['', 'لا يوجد', '04-6311234', '05012345', '0501234567 / 0521234567']) expect(whatsappNumber(p)).toBeNull()
+  })
+  it('puts the name and the card link in the message', () => {
+    const link = cardLink('https://x.test/app/', 'a'.repeat(21) + '_')
+    const url = new URL(whatsappLink('972501234567', 'أحمد & سامي', link))
+    expect(url.pathname).toBe('/972501234567')
+    expect(url.searchParams.get('text')).toContain('أحمد & سامي')
+    expect(url.searchParams.get('text')!.endsWith(`#/qr/${'a'.repeat(21)}_/card`)).toBe(true)
+  })
 })

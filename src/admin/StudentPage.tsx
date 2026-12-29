@@ -2,9 +2,10 @@ import QRCode from 'qrcode'
 import { type FormEvent, useEffect, useState } from 'react'
 import { boxNumber, dayName, shortDate } from '../lib/dates'
 import { db } from '../lib/firebase'
-import { addDates, addStudents, getPhone, removeAttendance, updateStudent } from '../lib/ops'
+import { addDates, addStudents, getPhone, reissueCard, removeAttendance, updateStudent } from '../lib/ops'
 import { useData, useDates, useNow } from '../lib/store'
 import type { Student } from '../lib/types'
+import { cardLink, whatsappLink, whatsappNumber } from '../lib/whatsapp'
 import { BoxGrid } from '../ui/BoxGrid'
 import { errorText } from '../ui/errors'
 import { leaveTo } from '../ui/helpers'
@@ -12,23 +13,25 @@ import { leaveTo } from '../ui/helpers'
 export function StudentPage({ id }: { id: string }) {
   const { students } = useData()
   const student = students.find((s) => s.id === id)
+  const [phone, setPhone] = useState<string>()
   if (id !== 'new' && !student) return <p className="hint">الطالب غير موجود.</p>
   return (
     <>
       <a className="back" href="#/students">الطلاب</a>
       <h1>{student ? student.fullName : 'طالب جديد'}</h1>
-      <StudentForm student={student} />
-      {student && <><Corrections student={student} /><CardCode student={student} /></>}
+      <StudentForm student={student} onPhone={setPhone} />
+      {student && <><Corrections student={student} /><CardCode student={student} phone={phone} /></>}
     </>
   )
 }
 
-function StudentForm({ student }: { student?: Student }) {
+/** onPhone reports the saved phone number, not what is being typed. */
+function StudentForm({ student, onPhone }: { student?: Student; onPhone: (phone: string) => void }) {
   const { actor } = useData()
   const [phone, setPhone] = useState<string | undefined>(student ? undefined : '')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { if (student) getPhone(db, student.id).then(setPhone, (e) => setStatus(errorText(e))) }, [student?.id])
+  useEffect(() => { if (student) getPhone(db, student.id).then((p) => { setPhone(p); onPhone(p) }, (e) => setStatus(errorText(e))) }, [student?.id])
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -37,7 +40,7 @@ function StudentForm({ student }: { student?: Student }) {
     const next = { fullName: text('fullName'), grade: text('grade'), phone: text('phone') }
     setBusy(true); setStatus('')
     try {
-      if (student) { await updateStudent(db, actor, student, { ...next, active: f.get('active') === 'on' }); setStatus('حُفظت البيانات.') }
+      if (student) { await updateStudent(db, actor, student, { ...next, active: f.get('active') === 'on' }); onPhone(next.phone); setStatus('حُفظت البيانات.') }
       else { await addStudents(db, actor, [next]); leave('#/students') }
     } catch (err) { setStatus(errorText(err)) }
     setBusy(false)
@@ -99,13 +102,48 @@ function Corrections({ student }: { student: Student }) {
   )
 }
 
-function CardCode({ student }: { student: Student }) {
+function CardCode({ student, phone }: { student: Student; phone?: string }) {
+  const { actor } = useData()
   const [src, setSrc] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [reason, setReason] = useState('')
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
   useEffect(() => { void QRCode.toDataURL(student.cardToken, { width: 480, margin: 4, errorCorrectionLevel: 'M' }).then(setSrc) }, [student.cardToken])
+  const close = () => { setAsking(false); setReason('') }
+  const number = whatsappNumber(phone ?? '')
+  const link = cardLink(location.origin + import.meta.env.BASE_URL, student.cardToken)
+
+  async function reissue(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true); setStatus('')
+    try { await reissueCard(db, actor, student, reason.trim()); setStatus('أُلغيت البطاقة القديمة. اطبع البطاقة الجديدة.') }
+    catch (err) { setStatus(errorText(err)) }
+    setBusy(false); close()
+  }
   return (
     <section>
       <h2>رمز البطاقة</h2>
       {src && <img className="qr" src={src} alt={`رمز بطاقة ${student.fullName}`} />}
+      {status && <p className="hint" role="status">{status}</p>}
+      <div className="row">
+        {student.active && <a className="btn" href={`#/students/cards/${student.id}`}>طباعة البطاقة</a>}
+        {student.active && number && <a className="btn whatsapp" href={whatsappLink(number, student.fullName, link)} target="_blank" rel="noopener noreferrer">إرسال بواتساب</a>}
+        <button onClick={() => setAsking(true)}>إصدار بطاقة بديلة</button>
+      </div>
+      {student.active && phone !== undefined && !number && <p className="hint">{phone ? 'رقم الهاتف لا يصلح لواتساب. صحّحه أعلاه ثم احفظ.' : 'للإرسال بواتساب، أضف رقم الهاتف أعلاه ثم احفظ.'}</p>}
+      {asking && (
+        <div className="dialog" role="dialog" aria-modal="true" aria-label="إصدار بطاقة بديلة">
+          <form onSubmit={reissue}>
+            <p>ستتوقف البطاقة والملصق الحاليان عن العمل، ويبقى الحضور كما هو.</p>
+            <label>السبب<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} required autoFocus /></label>
+            <div className="row">
+              <button className="danger" disabled={busy || !reason.trim()}>إلغاء القديمة وإصدار بديلة</button>
+              <button type="button" onClick={close}>رجوع</button>
+            </div>
+          </form>
+        </div>
+      )}
     </section>
   )
 }

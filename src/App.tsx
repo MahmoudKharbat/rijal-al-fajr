@@ -6,6 +6,7 @@ import { Stamper } from './stamper/Stamper'
 import { Login } from './ui/Login'
 
 const Admin = lazy(() => import('./admin/Admin'))
+const SharedCard = lazy(() => import('./ui/SharedCard'))
 
 function Notice({ text, exit }: { text: string; exit?: boolean }) {
   return (
@@ -21,6 +22,7 @@ const loading = <Notice text="جارٍ التحميل…" />
 export function App() {
   const { user, staff } = useSession()
   const route = useRoute()
+  if (route.startsWith('/qr/')) return <Suspense fallback={loading}><SharedCard token={route.split('/')[2]} /></Suspense>
   if (user === undefined) return loading
   if (user === null) return <Login />
   if (staff === undefined) return loading

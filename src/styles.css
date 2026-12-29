@@ -51,6 +51,9 @@ label.check { display: flex; align-items: center; gap: .6rem; }
 .login h1 { text-align: center; margin-bottom: .5rem; }
 .notice { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 2rem; text-align: center; }
 .notice img { width: 110px; }
+.notice .shared-qr { width: min(80vw, 340px); border: 1.5px solid var(--gold); }
+.whatsapp { background: #0b6b3a; border-color: #0b6b3a; color: #fff; }
+.whatsapp:active { background: #084f2b; }
 
 .with-tabs { padding-bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
 .tabs {
@@ -125,3 +128,32 @@ th, td { text-align: start; padding: .45rem .4rem; border-bottom: 1px solid #e2d
 
 .dialog { position: fixed; inset: 0; z-index: 9; background: rgb(30 24 10 / .55); display: grid; place-items: center; padding: 1rem; }
 .dialog > * { background: #fff; border-radius: 8px; padding: 1.25rem; width: min(100%, 400px); display: grid; gap: 1rem; }
+
+/* Printed cards (85.6 × 54 mm) and booklet stickers (63.5 × 38.1 mm) on A4 */
+input[type=radio] { width: 24px; min-height: 24px; accent-color: var(--brown); }
+summary { padding: .7rem 0; cursor: pointer; font-weight: 700; color: var(--brown-dark); }
+.list label.check { flex: 1; min-height: 48px; }
+.sheets { display: grid; gap: 2rem; justify-items: center; overflow: hidden; }
+.sheet { zoom: .42; width: 210mm; height: 296mm; background: #fff; outline: 2px solid var(--gold); outline-offset: -2px; display: grid; justify-content: center; align-content: start; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.sheet.cards { grid-template-columns: repeat(2, 85.6mm); grid-auto-rows: 54mm; padding-top: 13mm; }
+.sheet.stickers { grid-template-columns: repeat(3, 63.5mm); grid-auto-rows: 38.1mm; column-gap: 2.5mm; padding-top: 15.1mm; }
+.print-card, .print-sticker { display: flex; align-items: center; overflow: hidden; line-height: 1.35; }
+.print-card > div, .print-sticker > div { flex: 1; min-width: 0; display: grid; justify-items: center; text-align: center; overflow-wrap: anywhere; }
+.print-card { gap: 2mm; padding: 4mm; border: .2mm dashed var(--gold); }
+.print-card .code { width: 42mm; height: 42mm; }
+.print-card b { font-size: 12.5pt; color: var(--brown-dark); }
+.print-card span { font-size: 10pt; }
+.mini-logo { width: 17mm; margin-bottom: 1.5mm; }
+.print-sticker { gap: 1mm; padding: 2mm; }
+.print-sticker .code { width: 33mm; height: 33mm; }
+.print-sticker b { font-size: 9.5pt; }
+.print-sticker span { font-size: 8pt; }
+@page { size: A4 portrait; margin: 0; }
+@media print {
+  .tabs { display: none; }
+  .admin:has(.sheets) { display: block; max-width: none; margin: 0; padding: 0 !important; }
+  .admin:has(.sheets) > :not(.sheets) { display: none; }
+  .sheets { display: block; overflow: visible; }
+  .sheet { zoom: 1; outline: 0; break-inside: avoid; }
+  .sheet + .sheet { break-before: page; }
+}
