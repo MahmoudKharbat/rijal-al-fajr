@@ -25,8 +25,9 @@ npm run dev:local
 - `firebase/firestore.rules` is the server: roles, season dates, check-in window, card validity, lock and audit are enforced there.
 - `attendance/{season}_{date}_{student}` is the source of truth. The id makes a second check-in on one day impossible.
 - `boards/{viewToken}` holds each student's list of dates and always changes in the same commit as the attendance record.
-- A student's WhatsApp link (`#/qr/{cardToken}/{viewToken}`) opens a page without a login: the QR and a view-only history.
-  Anyone who has the link can see it. Reissuing a card does not change `viewToken`.
+- A student's WhatsApp link (`https://rijalfajr.web.app/#{viewToken}/`) opens a page without a login: the QR and a view-only history.
+  Anyone who has the link can see it. Reissuing a card does not change the link; the page then shows the new QR.
+  That address is one small forwarding page in `shortlink/`, on Firebase Hosting. Deploy it with `firebase deploy --only hosting`.
 - `contacts` holds phone numbers and is readable by admins only.
 - `src/lib/ops.ts` contains every write the app makes.
 

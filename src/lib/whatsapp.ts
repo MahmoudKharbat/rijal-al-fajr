@@ -13,9 +13,8 @@ export function whatsappNumber(phone: string): string | null {
   return international && /^[1-9]\d{7,14}$/.test(d) ? d : null
 }
 
-/** The codes are after '#', so they are never sent to the web server. The ending keeps WhatsApp from trimming a final - or _. */
-export const cardLink = (appUrl: string, s: Pick<Student, 'cardToken' | 'viewToken'>) =>
-  `${appUrl}#/qr/${s.cardToken}/${s.viewToken}/card`
+/** Forwards to the app; see shortlink/index.html. The '/' keeps WhatsApp from trimming a final - or _. */
+export const cardLink = (s: Pick<Student, 'viewToken'>) => `https://rijalfajr.web.app/#${s.viewToken}/`
 
 export function whatsappLink(number: string, name: string, link: string): string {
   const text = `السلام عليكم ورحمة الله\nهذه بطاقة ${name} في مسابقة رجال الفجر.\nافتح الرابط، واحفظ صورة الرمز، وأظهرها عند تسجيل الحضور. وفي الصفحة نفسها سجل الحضور:\n${link}`

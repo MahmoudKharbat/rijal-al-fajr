@@ -70,6 +70,7 @@ describe('check-in', () => {
     const next = await student()
     expect(next.cardToken).not.toBe(s.cardToken)
     expect(next.oldCards).toEqual([s.cardToken])
+    expect((await board(s)).cardToken).toBe(next.cardToken)
     expect((await audits()).some((a) => a.action === 'reissue-card' && a.reason === 'ضاعت')).toBe(true)
     // A second request made from a stale screen must not cancel the new card.
     await ops.reissueCard(as(A.uid), A, s, 'ضاعت')
@@ -192,13 +193,21 @@ describe('permissions', () => {
     const db = env.unauthenticatedContext().firestore() as unknown as Firestore, ref = doc(db, 'boards', s.viewToken)
     const seen = (await getDoc(ref)).data()!
     expect(seen.dates).toEqual([start])
-    expect(Object.keys(seen).sort()).toEqual(['auditId', 'dates', 'grade', 'lastDate', 'name', 'studentId'])
+    expect(Object.keys(seen).sort()).toEqual(['auditId', 'cardToken', 'dates', 'grade', 'lastDate', 'name', 'studentId'])
     await assertSucceeds(getDoc(doc(db, 'seasons', '2026')))
     await assertFails(getDocs(collection(db, 'seasons')))
     await assertFails(updateDoc(ref, { dates: [start, today], lastDate: today }))
     await assertFails(updateDoc(ref, { name: 'x' }))
     await assertFails(deleteDoc(ref))
     await assertFails(ops.checkIn(db, { uid: 'x', name: '' }, s, 'qr', today))
+  })
+  it('only an admin can put the card code on the public page', async () => {
+    const s = await student()
+    await seed((d) => updateDoc(doc(d, 'boards', s.viewToken), { cardToken: '' }))
+    await assertFails(ops.publishCard(as(S1.uid), S1, s))
+    await assertFails(updateDoc(doc(as(S1.uid), 'boards', s.viewToken), { cardToken: 'x' }))
+    await ops.publishCard(as(A.uid), A, s)
+    expect((await board(s)).cardToken).toBe(s.cardToken)
   })
   it('admins can manage, but nobody can edit the audit log', async () => {
     const s = await student(), db = as(A.uid)

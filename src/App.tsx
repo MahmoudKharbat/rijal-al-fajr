@@ -22,9 +22,11 @@ const loading = <Notice text="جارٍ التحميل…" />
 export function App() {
   const { user, staff } = useSession()
   const route = useRoute()
-  if (route.startsWith('/qr/')) {
-    const [, , card, view] = route.split('/')
-    return <Suspense fallback={loading}><SharedCard cardToken={card} viewToken={view} /></Suspense>
+  // '/c/{viewToken}', or '/qr/{cardToken}/{viewToken}' in links sent before short links existed.
+  const [, page, ...codes] = route.split('/')
+  if (page === 'c' || page === 'qr') {
+    const [viewToken, oldCard] = page === 'c' ? codes : [codes[1], codes[0]]
+    return <Suspense fallback={loading}><SharedCard key={route} viewToken={viewToken} oldCard={page === 'qr' ? oldCard : undefined} /></Suspense>
   }
   if (user === undefined) return loading
   if (user === null) return <Login />

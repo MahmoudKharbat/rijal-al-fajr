@@ -2,7 +2,7 @@ import QRCode from 'qrcode'
 import { type FormEvent, useEffect, useState } from 'react'
 import { boxNumber, dayName, shortDate } from '../lib/dates'
 import { db } from '../lib/firebase'
-import { addDates, addStudents, deleteStudent, getPhone, reissueCard, removeAttendance, updateStudent } from '../lib/ops'
+import { addDates, addStudents, deleteStudent, getPhone, publishCard, reissueCard, removeAttendance, updateStudent } from '../lib/ops'
 import { useData, useDates, useNow } from '../lib/store'
 import type { Student } from '../lib/types'
 import { cardLink, whatsappLink, whatsappNumber } from '../lib/whatsapp'
@@ -103,7 +103,7 @@ function Corrections({ student }: { student: Student }) {
 }
 
 function CardCode({ student, phone }: { student: Student; phone?: string }) {
-  const { actor } = useData()
+  const { actor, boards } = useData()
   const [src, setSrc] = useState('')
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState('')
@@ -112,7 +112,11 @@ function CardCode({ student, phone }: { student: Student; phone?: string }) {
   useEffect(() => { void QRCode.toDataURL(student.cardToken, { width: 480, margin: 4, errorCorrectionLevel: 'M' }).then(setSrc) }, [student.cardToken])
   const close = () => { setAsking(false); setReason('') }
   const number = whatsappNumber(phone ?? '')
-  const link = cardLink(location.origin + import.meta.env.BASE_URL, student)
+  // The link shows the code stored on the public page, so sending waits until that is up to date.
+  const published = boards.get(student.id)?.cardToken === student.cardToken
+  useEffect(() => {
+    if (!published) publishCard(db, actor, student).catch((e) => setStatus(errorText(e)))
+  }, [published, student.id])
 
   async function reissue(e: FormEvent) {
     e.preventDefault()
@@ -128,7 +132,7 @@ function CardCode({ student, phone }: { student: Student; phone?: string }) {
       {status && <p className="hint" role="status">{status}</p>}
       <div className="row">
         {student.active && <a className="btn" href={`#/students/cards/${student.id}`}>طباعة البطاقة</a>}
-        {student.active && number && <a className="btn whatsapp" href={whatsappLink(number, student.fullName, link)} target="_blank" rel="noopener noreferrer">إرسال بواتساب</a>}
+        {student.active && number && published && <a className="btn whatsapp" href={whatsappLink(number, student.fullName, cardLink(student))} target="_blank" rel="noopener noreferrer">إرسال بواتساب</a>}
         <button onClick={() => setAsking(true)}>إصدار بطاقة بديلة</button>
       </div>
       {student.active && phone !== undefined && !number && <p className="hint">{phone ? 'رقم الهاتف لا يصلح لواتساب. صحّحه أعلاه ثم احفظ.' : 'للإرسال بواتساب، أضف رقم الهاتف أعلاه ثم احفظ.'}</p>}

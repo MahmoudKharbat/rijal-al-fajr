@@ -60,10 +60,10 @@ if (!(await getDoc(doc(db, 'seasons', '2026'))).exists()) {
   })
   batch.set(doc(db, 'users', 'owner'), { name: 'المسؤول', username: 'admin', role: 'admin', active: true, auditId: audit.id })
   if (local) ['أحمد سامي نور', 'حمزة مصطفى آدم', 'يحيى خالد عيسى'].forEach((fullName, i) => {
-    const s = doc(collection(db, 'students')), viewToken = token(), grade = String(i + 4)
-    batch.set(s, { fullName, grade, active: true, cardToken: token(), oldCards: [], viewToken, auditId: audit.id })
+    const s = doc(collection(db, 'students')), viewToken = token(), cardToken = token(), grade = String(i + 4)
+    batch.set(s, { fullName, grade, active: true, cardToken, oldCards: [], viewToken, auditId: audit.id })
     batch.set(doc(db, 'contacts', s.id), { phone: '', auditId: audit.id })
-    batch.set(doc(db, 'boards', viewToken), { studentId: s.id, name: fullName, grade, dates: [], lastDate: '', auditId: audit.id })
+    batch.set(doc(db, 'boards', viewToken), { studentId: s.id, name: fullName, grade, cardToken, dates: [], lastDate: '', auditId: audit.id })
   })
   batch.set(audit, {
     actor: 'owner', actorName: 'المسؤول', action: 'setup', entity: 'seasons/2026',

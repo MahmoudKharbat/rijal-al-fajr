@@ -106,14 +106,14 @@ export async function addStudents(db: Firestore, actor: Actor, rows: StudentInpu
     const audit = newAudit(db)
     for (const r of part) {
       const ref = doc(collection(db, 'students'))
-      const viewToken = newToken()
+      const viewToken = newToken(), cardToken = newToken()
       batch.set(ref, {
         fullName: r.fullName, grade: r.grade, active: true,
-        cardToken: newToken(), oldCards: [], viewToken, auditId: audit.id,
+        cardToken, oldCards: [], viewToken, auditId: audit.id,
       })
       batch.set(doc(db, 'contacts', ref.id), { phone: r.phone, auditId: audit.id })
       batch.set(doc(db, 'boards', viewToken), {
-        studentId: ref.id, name: r.fullName, grade: r.grade, dates: [], lastDate: '', auditId: audit.id,
+        studentId: ref.id, name: r.fullName, grade: r.grade, cardToken, dates: [], lastDate: '', auditId: audit.id,
       })
     }
     batch.set(audit, auditEntry(actor, 'add-students', 'students', null, { names: part.map((r) => r.fullName) }))
@@ -160,9 +160,20 @@ export async function reissueCard(db: Firestore, actor: Actor, student: Student,
     const current = (await tx.get(ref)).data()!.cardToken as string
     // Another admin already replaced it: do not cancel the card they may have just printed.
     if (current !== student.cardToken) return
-    const audit = newAudit(db)
-    tx.update(ref, { cardToken: newToken(), oldCards: arrayUnion(current), auditId: audit.id })
+    const audit = newAudit(db), cardToken = newToken()
+    tx.update(doc(db, 'boards', student.viewToken), { cardToken, auditId: audit.id })
+    tx.update(ref, { cardToken, oldCards: arrayUnion(current), auditId: audit.id })
     tx.set(audit, auditEntry(actor, 'reissue-card', ref.path, null, { name: student.fullName }, reason))
+  })
+}
+
+/** Students added before short links existed have no card code on their public page yet. */
+export async function publishCard(db: Firestore, actor: Actor, student: Student) {
+  await runTransaction(db, async (tx) => {
+    const { cardToken } = (await tx.get(doc(db, 'students', student.id))).data()!
+    const audit = newAudit(db)
+    tx.update(doc(db, 'boards', student.viewToken), { cardToken, auditId: audit.id })
+    tx.set(audit, auditEntry(actor, 'publish-card', `students/${student.id}`, null, { name: student.fullName }))
   })
 }
 
