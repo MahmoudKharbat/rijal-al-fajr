@@ -62,21 +62,10 @@ describe('check-in', () => {
     expect((await board(s)).dates).toEqual([today])
     expect(await records()).toBe(1)
   })
-  it('rejects a reissued (old) card and keeps attendance', async () => {
+  it('rejects a card whose code is not the current one', async () => {
     const s = await student()
-    await ops.addDates(as(A.uid), A, s, [start], 'import')
-    await assertFails(ops.reissueCard(as(S1.uid), S1, s, 'ضاعت'))
-    await ops.reissueCard(as(A.uid), A, s, 'ضاعت')
-    const next = await student()
-    expect(next.cardToken).not.toBe(s.cardToken)
-    expect(next.oldCards).toEqual([s.cardToken])
-    expect((await board(s)).cardToken).toBe(next.cardToken)
-    expect((await audits()).some((a) => a.action === 'reissue-card' && a.reason === 'ضاعت')).toBe(true)
-    // A second request made from a stale screen must not cancel the new card.
-    await ops.reissueCard(as(A.uid), A, s, 'ضاعت')
-    expect((await student()).cardToken).toBe(next.cardToken)
+    await seed((db) => updateDoc(doc(db, 'students', s.id), { cardToken: ops.newToken() }))
     await assertFails(ops.checkIn(as(S1.uid), S1, s, 'qr', today))
-    expect((await board(s)).dates).toEqual([start])
     expect(await ops.checkIn(as(S1.uid), S1, await student(), 'qr', today)).toBe('ok')
   })
   it('rejects other days, false clocks, closed window, inactive students and staff', async () => {

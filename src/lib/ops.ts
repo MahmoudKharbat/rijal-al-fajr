@@ -173,20 +173,6 @@ export async function deleteStudent(db: Firestore, actor: Actor, student: Studen
   })
 }
 
-/** Cancels a lost card: the old code stops working and attendance is untouched. */
-export async function reissueCard(db: Firestore, actor: Actor, student: Student, reason: string) {
-  await save(db, async (tx) => {
-    const ref = doc(db, 'students', student.id)
-    const current = (await tx.get(ref)).data()!.cardToken as string
-    // Another admin already replaced it: do not cancel the card they may have just printed.
-    if (current !== student.cardToken) return
-    const audit = newAudit(db), cardToken = newToken()
-    tx.update(doc(db, 'boards', student.viewToken), { cardToken, auditId: audit.id })
-    tx.update(ref, { cardToken, oldCards: arrayUnion(current), auditId: audit.id })
-    tx.set(audit, auditEntry(actor, 'reissue-card', ref.path, null, { name: student.fullName }, reason))
-  })
-}
-
 /** Students added before short links existed have no card code on their public page yet. */
 export async function publishCard(db: Firestore, actor: Actor, student: Student) {
   await save(db, async (tx) => {

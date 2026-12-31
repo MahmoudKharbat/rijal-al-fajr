@@ -88,7 +88,6 @@ input[type=time]::-webkit-calendar-picker-indicator { position: absolute; inset:
 .list li.by-name { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 60px; }
 .list li.by-name > a { flex: 1; min-width: 0; }
 .done-today { display: flex; align-items: center; gap: .75rem; flex: none; }
-.list em.cancelled { color: var(--bad); }
 .off b { color: var(--muted); text-decoration: line-through; }
 
 .qr { width: 220px; border: 1.5px solid var(--gold); }
@@ -106,6 +105,10 @@ input[type=time]::-webkit-calendar-picker-indicator { position: absolute; inset:
 .done, .picked { background: var(--tint); }
 .stamp { position: absolute; inset-inline-end: 6px; top: 50%; width: 32px; height: 32px; margin-top: -16px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--brown); color: var(--brown-dark); font-size: 1.05rem; font-weight: 800; background: #fff; }
 .picked .stamp { background: var(--brown); color: #fff; }
+.detailed { flex-direction: column; align-items: stretch; min-height: 92px; }
+.info { display: grid; text-align: right; font-size: .8rem; line-height: 1.35; padding-inline: 32px 38px; color: var(--ink); }
+.info .who { font-weight: 700; color: var(--brown-dark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.info.cancelled, .info.cancelled .who { color: var(--bad); }
 .savebar { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom)); background: #fff; padding: .6rem 0; display: grid; gap: .4rem; }
 
 .stamper { padding-bottom: 1rem; }
