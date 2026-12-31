@@ -1,7 +1,7 @@
 /** Every write to the database. The matching checks are in firebase/firestore.rules. */
 import {
-  type Firestore, arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, query,
-  runTransaction, serverTimestamp, Timestamp, where, writeBatch,
+  type Firestore, type Transaction, arrayRemove, arrayUnion, collection, doc, getDocFromServer, getDocsFromServer, query,
+  runTransaction, serverTimestamp, Timestamp, where,
 } from 'firebase/firestore'
 import type { Actor, Method, Role, Season, Student } from './types'
 
@@ -22,6 +22,29 @@ function auditEntry(actor: Actor, action: string, entity: string, before: unknow
 }
 const newAudit = (db: Firestore) => doc(collection(db, 'audit'))
 
+/** On weak internet a request can hang for minutes. Give up with code 'timeout' so the screen is never stuck. */
+async function limited<T>(work: () => Promise<T>, ms = 15_000): Promise<T> {
+  if (navigator.onLine === false) throw { code: 'unavailable' }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject({ code: 'timeout' }), ms) })
+  try { return await Promise.race([work(), late]) } finally { clearTimeout(timer) }
+}
+
+/**
+ * Every save goes through here. A transaction, unlike a batch, fails when offline instead of waiting in a queue.
+ * After a timeout the last request may still arrive, so the result is unknown, but nothing more is sent.
+ */
+async function save<T>(db: Firestore, write: (tx: Transaction) => Promise<T>, ms?: number): Promise<T> {
+  let over = false
+  try {
+    return await limited(() => runTransaction(db, async (tx) => {
+      const result = over ? undefined : await write(tx)
+      if (over) throw new Error('timeout')
+      return result as T
+    }), ms)
+  } finally { over = true }
+}
+
 // ---------- check-in ----------
 
 export async function checkIn(
@@ -29,7 +52,7 @@ export async function checkIn(
 ): Promise<'ok' | 'duplicate'> {
   const ref = doc(db, 'attendance', attendanceId(date, student.id))
   try {
-    return await runTransaction(db, async (tx) => {
+    return await save(db, async (tx) => {
       if ((await tx.get(ref)).exists()) return 'duplicate'
       tx.set(ref, {
         studentId: student.id, date, method, recordedBy: actor.uid,
@@ -38,10 +61,10 @@ export async function checkIn(
       })
       tx.update(doc(db, 'boards', student.viewToken), { dates: arrayUnion(date), lastDate: date })
       return 'ok'
-    })
+    }, 10_000)
   } catch (e) {
     // Another phone won the race: the rules reject our write because the record now exists.
-    if ((e as { code?: string }).code === 'permission-denied' && (await getDoc(ref)).exists()) return 'duplicate'
+    if ((e as { code?: string }).code === 'permission-denied' && (await limited(() => getDocFromServer(ref), 5_000)).exists()) return 'duplicate'
     throw e
   }
 }
@@ -49,7 +72,7 @@ export async function checkIn(
 export interface LastCheckIn { studentId: string; date: string }
 
 export async function lastCheckIn(db: Firestore, uid: string, date: string): Promise<LastCheckIn | null> {
-  const snap = await getDocs(query(collection(db, 'attendance'), where('recordedBy', '==', uid), where('date', '==', date)))
+  const snap = await limited(() => getDocsFromServer(query(collection(db, 'attendance'), where('recordedBy', '==', uid), where('date', '==', date))))
   const live = snap.docs.map((d) => d.data()).filter((d) => d.method === 'qr' || d.method === 'manual')
   live.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis())
   return live[0] ? { studentId: live[0].studentId, date } : null
@@ -59,7 +82,7 @@ export async function lastCheckIn(db: Firestore, uid: string, date: string): Pro
 export async function removeAttendance(
   db: Firestore, actor: Actor, student: Student, date: string, action: 'undo' | 'correction', reason = '',
 ) {
-  await runTransaction(db, async (tx) => {
+  await save(db, async (tx) => {
     const ref = doc(db, 'attendance', attendanceId(date, student.id))
     const snap = await tx.get(ref)
     if (!snap.exists()) return
@@ -75,7 +98,7 @@ export async function removeAttendance(
 export async function addDates(
   db: Firestore, actor: Actor, student: Student, dates: string[], method: Extract<Method, 'import' | 'correction'>, reason = '',
 ): Promise<number> {
-  return runTransaction(db, async (tx) => {
+  return save(db, async (tx) => {
     const refs = dates.map((d) => doc(db, 'attendance', attendanceId(d, student.id)))
     const snaps = await Promise.all(refs.map((r) => tx.get(r)))
     const fresh = dates.filter((_, i) => !snaps[i].exists())
@@ -101,43 +124,39 @@ export interface StudentInput { fullName: string; grade: string; phone: string }
 
 export async function addStudents(db: Firestore, actor: Actor, rows: StudentInput[]) {
   for (let i = 0; i < rows.length; i += 100) {
-    const part = rows.slice(i, i + 100)
-    const batch = writeBatch(db)
+    // Ids are chosen before saving: if a reply is lost and the save is retried, nobody is added twice.
     const audit = newAudit(db)
-    for (const r of part) {
-      const ref = doc(collection(db, 'students'))
-      const viewToken = newToken(), cardToken = newToken()
-      batch.set(ref, {
-        fullName: r.fullName, grade: r.grade, active: true,
-        cardToken, oldCards: [], viewToken, auditId: audit.id,
-      })
-      batch.set(doc(db, 'contacts', ref.id), { phone: r.phone, auditId: audit.id })
-      batch.set(doc(db, 'boards', viewToken), {
-        studentId: ref.id, name: r.fullName, grade: r.grade, cardToken, dates: [], lastDate: '', auditId: audit.id,
-      })
-    }
-    batch.set(audit, auditEntry(actor, 'add-students', 'students', null, { names: part.map((r) => r.fullName) }))
-    await batch.commit()
+    const part = rows.slice(i, i + 100).map((r) => ({ ...r, ref: doc(collection(db, 'students')), viewToken: newToken(), cardToken: newToken() }))
+    await save(db, async (tx) => {
+      for (const { ref, fullName, grade, phone, viewToken, cardToken } of part) {
+        tx.set(ref, { fullName, grade, active: true, cardToken, oldCards: [], viewToken, auditId: audit.id })
+        tx.set(doc(db, 'contacts', ref.id), { phone, auditId: audit.id })
+        tx.set(doc(db, 'boards', viewToken), {
+          studentId: ref.id, name: fullName, grade, cardToken, dates: [], lastDate: '', auditId: audit.id,
+        })
+      }
+      tx.set(audit, auditEntry(actor, 'add-students', 'students', null, { names: part.map((r) => r.fullName) }))
+    })
   }
 }
 
 export async function updateStudent(
   db: Firestore, actor: Actor, student: Student, next: StudentInput & { active: boolean },
 ) {
-  const batch = writeBatch(db)
-  const audit = newAudit(db)
-  const { fullName, grade, active, phone } = next
-  batch.update(doc(db, 'students', student.id), { fullName, grade, active, auditId: audit.id })
-  batch.set(doc(db, 'contacts', student.id), { phone, auditId: audit.id })
-  batch.update(doc(db, 'boards', student.viewToken), { name: fullName, grade, auditId: audit.id })
-  batch.set(audit, auditEntry(actor, 'edit-student', `students/${student.id}`,
-    { fullName: student.fullName, grade: student.grade, active: student.active }, { fullName, grade, active }))
-  await batch.commit()
+  await save(db, async (tx) => {
+    const audit = newAudit(db)
+    const { fullName, grade, active, phone } = next
+    tx.update(doc(db, 'students', student.id), { fullName, grade, active, auditId: audit.id })
+    tx.set(doc(db, 'contacts', student.id), { phone, auditId: audit.id })
+    tx.update(doc(db, 'boards', student.viewToken), { name: fullName, grade, auditId: audit.id })
+    tx.set(audit, auditEntry(actor, 'edit-student', `students/${student.id}`,
+      { fullName: student.fullName, grade: student.grade, active: student.active }, { fullName, grade, active }))
+  })
 }
 
 /** Permanently removes a student with their phone number, card and attendance. Only the audit entry stays. */
 export async function deleteStudent(db: Firestore, actor: Actor, student: Student, reason: string) {
-  await runTransaction(db, async (tx) => {
+  await save(db, async (tx) => {
     const ref = doc(db, 'students', student.id), boardRef = doc(db, 'boards', student.viewToken)
     // Reading the summary here makes a check-in at the same moment restart this, so no record is left behind.
     const board = await tx.get(boardRef)
@@ -155,7 +174,7 @@ export async function deleteStudent(db: Firestore, actor: Actor, student: Studen
 
 /** Cancels a lost card: the old code stops working and attendance is untouched. */
 export async function reissueCard(db: Firestore, actor: Actor, student: Student, reason: string) {
-  await runTransaction(db, async (tx) => {
+  await save(db, async (tx) => {
     const ref = doc(db, 'students', student.id)
     const current = (await tx.get(ref)).data()!.cardToken as string
     // Another admin already replaced it: do not cancel the card they may have just printed.
@@ -169,7 +188,7 @@ export async function reissueCard(db: Firestore, actor: Actor, student: Student,
 
 /** Students added before short links existed have no card code on their public page yet. */
 export async function publishCard(db: Firestore, actor: Actor, student: Student) {
-  await runTransaction(db, async (tx) => {
+  await save(db, async (tx) => {
     const { cardToken } = (await tx.get(doc(db, 'students', student.id))).data()!
     const audit = newAudit(db)
     tx.update(doc(db, 'boards', student.viewToken), { cardToken, auditId: audit.id })
@@ -178,7 +197,7 @@ export async function publishCard(db: Firestore, actor: Actor, student: Student)
 }
 
 export async function getPhone(db: Firestore, studentId: string): Promise<string> {
-  return (await getDoc(doc(db, 'contacts', studentId))).data()?.phone ?? ''
+  return (await limited(() => getDocFromServer(doc(db, 'contacts', studentId)))).data()?.phone ?? ''
 }
 
 // ---------- staff and settings ----------
@@ -186,18 +205,18 @@ export async function getPhone(db: Firestore, studentId: string): Promise<string
 export async function saveStaff(
   db: Firestore, actor: Actor, uid: string, next: { name: string; username: string; role: Role; active: boolean }, before: unknown,
 ) {
-  const batch = writeBatch(db)
-  const audit = newAudit(db)
-  batch.set(doc(db, 'users', uid), { ...next, auditId: audit.id })
-  batch.set(audit, auditEntry(actor, 'save-user', `users/${uid}`, before, next))
-  await batch.commit()
+  await save(db, async (tx) => {
+    const audit = newAudit(db)
+    tx.set(doc(db, 'users', uid), { ...next, auditId: audit.id })
+    tx.set(audit, auditEntry(actor, 'save-user', `users/${uid}`, before, next))
+  })
 }
 
 export async function saveWindow(db: Firestore, actor: Actor, season: Season, opensMin: number, closesMin: number) {
-  const batch = writeBatch(db)
-  const audit = newAudit(db)
-  batch.update(doc(db, 'seasons', SEASON_ID), { opensMin, closesMin, auditId: audit.id })
-  batch.set(audit, auditEntry(actor, 'edit-season', `seasons/${SEASON_ID}`,
-    { opensMin: season.opensMin, closesMin: season.closesMin }, { opensMin, closesMin }))
-  await batch.commit()
+  await save(db, async (tx) => {
+    const audit = newAudit(db)
+    tx.update(doc(db, 'seasons', SEASON_ID), { opensMin, closesMin, auditId: audit.id })
+    tx.set(audit, auditEntry(actor, 'edit-season', `seasons/${SEASON_ID}`,
+      { opensMin: season.opensMin, closesMin: season.closesMin }, { opensMin, closesMin }))
+  })
 }

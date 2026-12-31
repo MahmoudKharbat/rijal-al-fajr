@@ -1,10 +1,24 @@
 import { onAuthStateChanged, type User } from 'firebase/auth'
-import { collection, doc, onSnapshot } from 'firebase/firestore'
+import { collection, doc, type DocumentSnapshot, onSnapshot, type QuerySnapshot } from 'firebase/firestore'
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
 import { localTime } from './dates'
 import { auth, db } from './firebase'
 import { SEASON_ID } from './ops'
 import type { Actor, Board, Season, Staff, Student } from './types'
+
+/**
+ * With no connection Firestore reports a document it never loaded as missing. Listen with `confirmed`, and
+ * ignore such answers with `known`, so weak internet is not mistaken for a wrong link or a stopped account.
+ */
+export const confirmed = { includeMetadataChanges: true }
+export const known = (s: DocumentSnapshot) => s.exists() || !s.metadata.fromCache
+
+/** True once something has been loading for too long. */
+export function useSlow(): boolean {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t) }, [])
+  return slow
+}
 
 /** undefined = loading, null = signed out or no active account */
 export function useSession(): { user: User | null | undefined; staff: Staff | null | undefined } {
@@ -13,8 +27,8 @@ export function useSession(): { user: User | null | undefined; staff: Staff | nu
   useEffect(() => onAuthStateChanged(auth, (u) => { setStaff(undefined); setUser(u) }), [])
   useEffect(() => {
     if (!user) return
-    return onSnapshot(doc(db, 'users', user.uid),
-      (s) => setStaff(s.exists() && s.data().active ? ({ id: s.id, ...s.data() } as Staff) : null),
+    return onSnapshot(doc(db, 'users', user.uid), confirmed,
+      (s) => { if (known(s)) setStaff(s.exists() && s.data().active ? ({ id: s.id, ...s.data() } as Staff) : null) },
       () => setStaff(null))
   }, [user])
   return { user, staff }
@@ -36,11 +50,12 @@ export function DataProvider({ me, children, fallback }: { me: Staff; children: 
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     const fail = () => setFailed(true)
+    const loaded = (q: QuerySnapshot) => !(q.empty && q.metadata.fromCache)
     const stops = [
       onSnapshot(doc(db, 'seasons', SEASON_ID), (s) => (s.exists() ? setSeason(s.data() as Season) : undefined), fail),
-      onSnapshot(collection(db, 'students'), (q) => setStudents(
+      onSnapshot(collection(db, 'students'), confirmed, (q) => loaded(q) && setStudents(
         q.docs.map((d) => ({ id: d.id, ...d.data() }) as Student).sort((a, b) => a.fullName.localeCompare(b.fullName, 'ar'))), fail),
-      onSnapshot(collection(db, 'boards'), (q) => setBoards(
+      onSnapshot(collection(db, 'boards'), confirmed, (q) => loaded(q) && setBoards(
         new Map(q.docs.map((d) => [d.data().studentId as string, d.data() as Board]))), fail),
     ]
     return () => stops.forEach((s) => s())

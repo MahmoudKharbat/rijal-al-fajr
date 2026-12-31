@@ -163,6 +163,15 @@ describe('old stamps import', () => {
   })
 })
 
+describe('January and February', () => {
+  it('accepts dates written with leading zeros', async () => {
+    const s = await student()
+    await setSeason({ startDate: '2026-01-01' })
+    const dates = ['2026-01-01', '2026-01-08', '2026-01-09', '2026-01-31', '2026-02-05']
+    expect(await ops.addDates(as(A.uid), A, s, dates, 'import')).toBe(5)
+  })
+})
+
 describe('permissions', () => {
   it('stampers cannot do admin work or read phones, staff or the audit log', async () => {
     const s = await student(), db = as(S1.uid)

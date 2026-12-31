@@ -1,23 +1,37 @@
 import { signOut } from 'firebase/auth'
-import { lazy, Suspense } from 'react'
+import { Component, lazy, type ReactNode, Suspense } from 'react'
 import { auth } from './lib/firebase'
-import { DataProvider, useRoute, useSession } from './lib/store'
+import { DataProvider, useRoute, useSession, useSlow } from './lib/store'
 import { Stamper } from './stamper/Stamper'
 import { Login } from './ui/Login'
 
 const Admin = lazy(() => import('./admin/Admin'))
 const SharedCard = lazy(() => import('./ui/SharedCard'))
 
-function Notice({ text, exit }: { text: string; exit?: boolean }) {
+function Notice({ text, exit, retry }: { text: string; exit?: boolean; retry?: boolean }) {
   return (
     <main className="notice">
       <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
       <p>{text}</p>
+      {retry && <button className="primary" onClick={() => location.reload()}>إعادة المحاولة</button>}
       {exit && <button onClick={() => signOut(auth)}>خروج</button>}
     </main>
   )
 }
-const loading = <Notice text="جارٍ التحميل…" />
+function Loading() {
+  const slow = useSlow()
+  return <Notice text={slow ? 'الاتصال بالإنترنت ضعيف. ما زلنا نحاول التحميل…' : 'جارٍ التحميل…'} retry={slow} />
+}
+const loading = <Loading />
+
+/** Without this any error, such as a screen file replaced by an update, leaves a blank page. */
+export class Guard extends Component<{ children: ReactNode }> {
+  state = { broken: false }
+  static getDerivedStateFromError() { return { broken: true } }
+  render() {
+    return this.state.broken ? <Notice text="تعذّر فتح هذه الشاشة. قد يكون هناك تحديث جديد أو انقطع الاتصال." retry /> : this.props.children
+  }
+}
 
 export function App() {
   const { user, staff } = useSession()
@@ -34,7 +48,7 @@ export function App() {
   if (staff === null) return <Notice text="هذا الحساب غير مفعّل. تواصل مع المسؤول." exit />
   return (
     <DataProvider me={staff} fallback={(failed) => failed
-      ? <Notice text="تعذّر تحميل البيانات. أغلق التطبيق وافتحه من جديد." exit /> : loading}>
+      ? <Notice text="تعذّر تحميل البيانات. تأكد من الاتصال ثم أعد المحاولة." retry exit /> : loading}>
       {staff.role === 'admin' && route !== '/' ? <Suspense fallback={loading}><Admin route={route} /></Suspense> : <Stamper />}
       {staff.role === 'admin' && <AdminNav route={route} />}
     </DataProvider>

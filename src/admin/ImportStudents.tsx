@@ -1,4 +1,5 @@
 import { type ChangeEvent, useState } from 'react'
+import { normalize } from '../lib/arabic'
 import { db } from '../lib/firebase'
 import { addStudents } from '../lib/ops'
 import { type ParsedStudents, parseTable, readTable } from '../lib/parse-students'
@@ -22,8 +23,10 @@ export function ImportStudents() {
   }
   async function save() {
     const leave = leaveTo()
-    setBusy(true)
-    try { await addStudents(db, actor, parsed!.rows); leave('#/students') }
+    setBusy(true); setStatus('')
+    // Rows saved by an earlier, interrupted attempt are already in the list: do not add them twice.
+    const have = new Set(students.map((s) => normalize(s.fullName)))
+    try { await addStudents(db, actor, parsed!.rows.filter((r) => !have.has(normalize(r.fullName)))); leave('#/students') }
     catch (e) { setStatus(errorText(e)); setBusy(false) }
   }
   return (

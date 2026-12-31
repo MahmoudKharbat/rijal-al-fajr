@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'
+import { prepareZXingModule, purgeZXingModule, readBarcodes } from 'zxing-wasm/reader'
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url'
 
 // The decoder ships with the app instead of coming from a CDN.
-void prepareZXingModule({ overrides: { locateFile: () => wasmUrl }, fireImmediately: true })
+const loadDecoder = () => prepareZXingModule({ overrides: { locateFile: () => wasmUrl }, fireImmediately: true })
+loadDecoder().catch(() => {}) // start() tries again and reports it
 
 type Torch = { torch?: boolean }
 
@@ -20,6 +21,15 @@ export function Camera({ paused, onCode }: { paused: boolean; onCode: (text: str
     let stopped = false
     let stream: MediaStream | undefined
     let timer = 0
+    let lock: WakeLockSentinel | undefined
+    const restart = () => { if (!stopped) setAttempt((n) => n + 1) }
+    // Keeps the screen on while scanning. Not supported everywhere, and only allowed while visible.
+    async function stayAwake() {
+      try {
+        const l = await navigator.wakeLock?.request('screen')
+        if (stopped) void l?.release(); else lock = l
+      } catch { /* the phone may dim as usual */ }
+    }
     const canvas = document.createElement('canvas')
     const g = canvas.getContext('2d', { willReadFrequently: true })!
 
@@ -49,6 +59,9 @@ export function Camera({ paused, onCode }: { paused: boolean; onCode: (text: str
         video.current!.srcObject = s
         await video.current!.play().catch(() => {})
         setTrack(s.getVideoTracks()[0]); setTorch(false); setError('')
+        s.getVideoTracks()[0].addEventListener('ended', restart)
+        void stayAwake()
+        try { await loadDecoder() } catch (e) { purgeZXingModule(); throw e }
         void tick()
       } catch (e) {
         if (stopped) return
@@ -61,12 +74,16 @@ export function Camera({ paused, onCode }: { paused: boolean; onCode: (text: str
 
     // Phones kill the camera in the background; start it again on return.
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && stream?.getVideoTracks()[0]?.readyState !== 'live') setAttempt((n) => n + 1)
+      if (document.visibilityState !== 'visible') return
+      if (stream?.getVideoTracks()[0]?.readyState !== 'live') return restart()
+      void video.current?.play().catch(() => {})
+      void stayAwake()
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => {
       stopped = true
       clearTimeout(timer)
+      void lock?.release()
       document.removeEventListener('visibilitychange', onVisible)
       stream?.getTracks().forEach((t) => t.stop())
     }

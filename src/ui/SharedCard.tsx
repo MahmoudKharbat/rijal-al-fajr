@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import { db } from '../lib/firebase'
 import { SEASON_ID } from '../lib/ops'
-import { useNow } from '../lib/store'
+import { confirmed, known, useNow, useSlow } from '../lib/store'
 import type { Board, Season } from '../lib/types'
 import { BoxGrid } from './BoxGrid'
 import { gradeText } from './helpers'
@@ -20,13 +20,14 @@ export default function SharedCard({ viewToken, oldCard }: { viewToken?: string;
   const [board, setBoard] = useState<Board | null | undefined>(isToken(viewToken) ? undefined : null)
   const [season, setSeason] = useState<Season | null>()
   const [failed, setFailed] = useState(false)
+  const slow = useSlow()
   const [src, setSrc] = useState('')
   useEffect(() => {
     if (!isToken(viewToken)) return
     const fail = () => setFailed(true)
     const stops = [
-      onSnapshot(doc(db, 'boards', viewToken!), (s) => setBoard(s.exists() ? (s.data() as Board) : null), fail),
-      onSnapshot(doc(db, 'seasons', SEASON_ID), (s) => setSeason(s.exists() ? (s.data() as Season) : null), fail),
+      onSnapshot(doc(db, 'boards', viewToken!), confirmed, (s) => { if (known(s)) setBoard(s.exists() ? (s.data() as Board) : null) }, fail),
+      onSnapshot(doc(db, 'seasons', SEASON_ID), confirmed, (s) => { if (known(s)) setSeason(s.exists() ? (s.data() as Season) : null) }, fail),
     ]
     return () => stops.forEach((s) => s())
   }, [viewToken])
@@ -52,13 +53,14 @@ export default function SharedCard({ viewToken, oldCard }: { viewToken?: string;
           <h2>سجل الحضور <small>{board.dates.length}</small></h2>
           <BoxGrid start={season.startDate} end={season.endDate} today={today} stamped={board.dates} />
         </section>
-      ) : (
+      ) : <>
         <p className="hint" role="status">
-          {failed ? 'تعذّر تحميل البيانات. تأكد من الاتصال بالإنترنت ثم افتح الرابط مرة أخرى.'
+          {failed || (slow && board !== null) ? 'تعذّر تحميل البيانات. تأكد من الاتصال بالإنترنت ثم أعد المحاولة.'
             : board === null ? 'هذا الرابط قديم أو غير صحيح. اطلب من المسؤول إرسال رابط جديد.'
             : 'جارٍ التحميل…'}
         </p>
-      )}
+        {(failed || slow) && <button onClick={() => location.reload()}>إعادة المحاولة</button>}
+      </>}
     </main>
   )
 }

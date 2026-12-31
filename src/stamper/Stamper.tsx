@@ -45,13 +45,17 @@ export function Stamper() {
     setBusy(true); setMessage('')
     try {
       const at = new Date(), { date } = localTime(at)
-      if (!navigator.onLine) throw { code: 'unavailable' }
       const r = await checkIn(db, actor, s, method, date, at)
       const total = new Set([...(boards.get(s.id)?.dates ?? []), date]).size
       show({ kind: r, title: r === 'ok' ? 'تم تسجيل الحضور' : 'مسجّل اليوم من قبل', name: s.fullName, detail: `${s.grade ? `${gradeText(s.grade)} · ` : ''}المجموع ${total}` })
       if (method === 'manual') setQuery('')
     } catch (e) {
-      show({ kind: 'error', title: 'لم يُسجَّل الحضور', name: s.fullName, detail: errorText(e) })
+      const code = (e as { code?: string }).code
+      show(code === 'timeout'
+        ? { kind: 'error', title: 'لم نتأكد من التسجيل', name: s.fullName, detail: 'الاتصال ضعيف. أعد المحاولة، ولن يُحسب الحضور مرتين.' }
+        : { kind: 'error', title: 'لم يُسجَّل الحضور', name: s.fullName, detail: errorText(e) })
+      // A card still held in front of the camera is tried again by itself.
+      if (code === 'timeout' || code === 'unavailable') lastSeen.current.text = ''
     } finally {
       working.current = false
       setBusy(false)

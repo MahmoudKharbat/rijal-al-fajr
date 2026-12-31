@@ -4,6 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   base: '/rijal-al-fajr/',
+  build: { target: ['safari15', 'chrome100', 'firefox100'] }, // parents open the link on older phones too
   plugins: [
     react(),
     VitePWA({
