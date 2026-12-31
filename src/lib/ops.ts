@@ -48,7 +48,7 @@ async function save<T>(db: Firestore, write: (tx: Transaction) => Promise<T>, ms
 // ---------- check-in ----------
 
 export async function checkIn(
-  db: Firestore, actor: Actor, student: Student, method: 'qr' | 'manual', date: string, scannedAt = new Date(),
+  db: Firestore, actor: Actor, student: Student, method: 'qr' | 'manual', date: string, scannedAt = new Date(), note = '',
 ): Promise<'ok' | 'duplicate'> {
   const ref = doc(db, 'attendance', attendanceId(date, student.id))
   try {
@@ -58,6 +58,7 @@ export async function checkIn(
         studentId: student.id, date, method, recordedBy: actor.uid,
         scannedAt: Timestamp.fromDate(scannedAt), createdAt: serverTimestamp(),
         ...(method === 'qr' ? { card: student.cardToken } : {}),
+        ...(note ? { note } : {}),
       })
       tx.update(doc(db, 'boards', student.viewToken), { dates: arrayUnion(date), lastDate: date })
       return 'ok'
@@ -78,9 +79,9 @@ export async function lastCheckIn(db: Firestore, uid: string, date: string): Pro
   return live[0] ? { studentId: live[0].studentId, date } : null
 }
 
-/** Removes one attendance record. Used for a stamper's undo and an admin's correction. */
+/** Removes one attendance record: a registrar's undo or an admin's correction. The rules require a reason. */
 export async function removeAttendance(
-  db: Firestore, actor: Actor, student: Student, date: string, action: 'undo' | 'correction', reason = '',
+  db: Firestore, actor: Actor, student: Student, date: string, action: 'undo' | 'correction', reason: string,
 ) {
   await save(db, async (tx) => {
     const ref = doc(db, 'attendance', attendanceId(date, student.id))
@@ -94,7 +95,7 @@ export async function removeAttendance(
   })
 }
 
-/** Admin entry of past days: old paper stamps ('import') or a single fix ('correction'). */
+/** Admin entry of past days. The note is optional for 'import'; the rules require one for 'correction'. */
 export async function addDates(
   db: Firestore, actor: Actor, student: Student, dates: string[], method: Extract<Method, 'import' | 'correction'>, reason = '',
 ): Promise<number> {
@@ -107,7 +108,7 @@ export async function addDates(
     for (const date of fresh) {
       tx.set(doc(db, 'attendance', attendanceId(date, student.id)), {
         studentId: student.id, date, method, recordedBy: actor.uid,
-        scannedAt: null, createdAt: serverTimestamp(), auditId: audit.id,
+        scannedAt: null, createdAt: serverTimestamp(), auditId: audit.id, ...(reason ? { note: reason } : {}),
       })
     }
     tx.update(doc(db, 'boards', student.viewToken), {

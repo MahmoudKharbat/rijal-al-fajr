@@ -7,7 +7,8 @@ import { lastCheckIn, removeAttendance } from '../lib/ops'
 import { useData, useNow } from '../lib/store'
 import type { Student } from '../lib/types'
 import { errorText } from '../ui/errors'
-import { gradeText } from '../ui/helpers'
+import { gradeText } from '../lib/grades'
+import { NoteDialog } from '../ui/NoteDialog'
 import { Camera } from './Camera'
 import { useRecorder } from './record'
 
@@ -61,11 +62,10 @@ export function Stamper() {
       if (s) setUndo(s); else setMessage('لا يوجد تسجيل لك اليوم للتراجع عنه.')
     } catch (e) { setMessage(errorText(e)) }
   }
-  async function confirmUndo() {
+  async function confirmUndo(note: string) {
     const s = undo!
-    setUndo(undefined)
-    try { await removeAttendance(db, actor, s, now.date, 'undo'); setMessage(`أُلغي تسجيل ${s.fullName}.`) }
-    catch (e) { setMessage(errorText(e)) }
+    await removeAttendance(db, actor, s, now.date, 'undo', note)
+    setUndo(undefined); setMessage(`أُلغي تسجيل ${s.fullName}.`)
   }
 
   return (
@@ -103,12 +103,9 @@ export function Stamper() {
 
       {outcome}
       {undo && (
-        <div className="dialog" role="dialog" aria-modal="true" aria-label="تأكيد التراجع">
-          <div>
-            <p>إلغاء تسجيل حضور <b>{undo.fullName}</b> اليوم؟</p>
-            <div className="row"><button className="danger" onClick={confirmUndo}>إلغاء التسجيل</button><button onClick={() => setUndo(undefined)}>رجوع</button></div>
-          </div>
-        </div>
+        <NoteDialog label="تأكيد التراجع" action="إلغاء التسجيل" danger required onSave={confirmUndo} onClose={() => setUndo(undefined)}>
+          إلغاء تسجيل حضور <b>{undo.fullName}</b> اليوم؟
+        </NoteDialog>
       )}
     </main>
   )

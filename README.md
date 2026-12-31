@@ -28,6 +28,8 @@ npm run dev:local
 - A student's WhatsApp link (`https://rijalfajr.web.app/#{viewToken}/`) opens a page without a login: the QR and a view-only history.
   Anyone who has the link can see it. Reissuing a card does not change the link; the page then shows the new QR.
   That address is one small forwarding page in `shortlink/`, on Firebase Hosting. Deploy it with `firebase deploy --only hosting`.
+- Removing attendance always needs a note. Registrars can cancel only what they recorded today; admins can remove any day.
+  Who recorded or cancelled each day is on the student's page, for admins only.
 - `contacts` holds phone numbers and is readable by admins only.
 - `src/lib/ops.ts` contains every write the app makes.
 
@@ -37,5 +39,5 @@ An admin cannot reset someone else's password from the app: stop the old account
 or have the project owner do it in the Firebase console.
 
 ## Status
-Done: login, students, file import, old stamps, scanner, check-in by name (all staff), undo, corrections, card and sticker printing, card reissue, sending the card by WhatsApp, deleting a student (admins only).
+Done: login, students, old stamps, scanner, check-in by name (all staff), undo, corrections, card and sticker printing, card reissue, sending the card by WhatsApp, deleting a student (admins only).
 Next: offline queue; statistics and leaderboard (the tab is an empty placeholder), export, season lock. Daily backups are in the private repo `rijal-al-fajr-backup`.

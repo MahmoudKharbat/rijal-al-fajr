@@ -103,7 +103,8 @@ service cloud.firestore {
     match /attendance/{id} {
       function base(d) {
         return id == attId(d.date, d.studentId)
-          && d.keys().hasOnly(['studentId', 'date', 'method', 'recordedBy', 'scannedAt', 'createdAt', 'card', 'auditId'])
+          && d.keys().hasOnly(['studentId', 'date', 'method', 'recordedBy', 'scannedAt', 'createdAt', 'card', 'auditId', 'note'])
+          && (!('note' in d) || (d.note is string && d.note.size() <= 500))
           && d.recordedBy == request.auth.uid
           && d.createdAt == request.time
           && inSeason(d.date)
@@ -135,10 +136,13 @@ service cloud.firestore {
           && resource.data.recordedBy == request.auth.uid
           && resource.data.method in ['qr', 'manual']
           && day(resource.data.date) == local(request.time).date()
-          && audited(boardAfter(resource.data.studentId).auditId);
+          && auditedWithReason(boardAfter(resource.data.studentId).auditId);
       }
 
-      allow read: if isStaff();
+      // One record can be looked up by anyone on staff (that is how a duplicate is found),
+      // but only admins can go through who recorded whom; others list just their own.
+      allow get: if isStaff();
+      allow list: if isAdmin() || (isStaff() && resource.data.recordedBy == request.auth.uid);
       allow create: if base(request.resource.data)
         && (liveCheckIn(request.resource.data) || adminEntry(request.resource.data));
       // No updates, ever: this is what rejects a duplicate check-in.

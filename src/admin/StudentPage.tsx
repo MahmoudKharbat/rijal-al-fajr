@@ -1,14 +1,15 @@
 import QRCode from 'qrcode'
 import { type FormEvent, useEffect, useState } from 'react'
-import { boxNumber, dayName, shortDate } from '../lib/dates'
 import { db } from '../lib/firebase'
-import { addDates, addStudents, deleteStudent, getPhone, publishCard, reissueCard, removeAttendance, updateStudent } from '../lib/ops'
+import { GRADES, knownGrade } from '../lib/grades'
+import { addStudents, deleteStudent, getPhone, publishCard, reissueCard, updateStudent } from '../lib/ops'
 import { useData, useDates, useNow } from '../lib/store'
 import type { Student } from '../lib/types'
 import { cardLink, whatsappLink, whatsappNumber } from '../lib/whatsapp'
 import { BoxGrid } from '../ui/BoxGrid'
 import { errorText } from '../ui/errors'
 import { leaveTo } from '../ui/helpers'
+import { DayLog } from './DayLog'
 
 export function StudentPage({ id }: { id: string }) {
   const { students } = useData()
@@ -20,7 +21,7 @@ export function StudentPage({ id }: { id: string }) {
       <a className="back" href="#/students">الطلاب</a>
       <h1>{student ? student.fullName : 'طالب جديد'}</h1>
       <StudentForm student={student} onPhone={setPhone} />
-      {student && <><Corrections student={student} /><CardCode student={student} phone={phone} /><DeleteStudent student={student} /></>}
+      {student && <><Attendance student={student} /><DayLog student={student} /><CardCode student={student} phone={phone} /><DeleteStudent student={student} /></>}
     </>
   )
 }
@@ -48,7 +49,7 @@ function StudentForm({ student, onPhone }: { student?: Student; onPhone: (phone:
   return (
     <form className="card" onSubmit={submit}>
       <label>الاسم الثلاثي<input name="fullName" defaultValue={student?.fullName} maxLength={100} required /></label>
-      <label>الصف<input name="grade" defaultValue={student?.grade} maxLength={40} /></label>
+      <GradeField saved={student?.grade ?? ''} />
       <label>هاتف ولي الأمر
         <input key={phone === undefined ? 'wait' : 'ready'} name="phone" type="tel" dir="ltr" defaultValue={phone} disabled={phone === undefined} maxLength={30} />
       </label>
@@ -59,45 +60,35 @@ function StudentForm({ student, onPhone }: { student?: Student; onPhone: (phone:
   )
 }
 
-function Corrections({ student }: { student: Student }) {
-  const { season, actor } = useData()
+const OTHER = 'other'
+
+/** Pick from the list, or choose the last entry to type anything else. */
+function GradeField({ saved }: { saved: string }) {
+  const known = knownGrade(saved)
+  const [choice, setChoice] = useState(known ?? (saved ? OTHER : ''))
+  return (
+    <>
+      <label>الصف
+        <select name={choice === OTHER ? undefined : 'grade'} value={choice} onChange={(e) => setChoice(e.target.value)}>
+          <option value="">بدون صف</option>
+          {GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
+          <option value={OTHER}>كتابة صف آخر…</option>
+        </select>
+      </label>
+      {choice === OTHER && <label>اكتب الصف<input name="grade" defaultValue={known ? '' : saved} maxLength={40} required autoFocus={!saved} /></label>}
+    </>
+  )
+}
+
+/** View only. Days are added and removed in the by-name screen. */
+function Attendance({ student }: { student: Student }) {
+  const { season } = useData()
   const dates = useDates(student.id)
   const { date: today } = useNow()
-  const [day, setDay] = useState('')
-  const [reason, setReason] = useState('')
-  const [status, setStatus] = useState('')
-  const [busy, setBusy] = useState(false)
-  const removing = dates.includes(day)
-  const close = () => { setDay(''); setReason('') }
-
-  async function save(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true); setStatus('')
-    try {
-      if (removing) await removeAttendance(db, actor, student, day, 'correction', reason.trim())
-      else await addDates(db, actor, student, [day], 'correction', reason.trim())
-      setStatus('حُفظ التصحيح.')
-    } catch (err) { setStatus(errorText(err)) }
-    setBusy(false); close()
-  }
   return (
     <section>
       <h2>الحضور <small>{dates.length}</small></h2>
-      <p className="hint">اضغط على أي يوم لتصحيحه. لإدخال أختام كثيرة استعمل <a href={`#/stamps/${student.id}`}>إدخال أيام سابقة</a>.</p>
-      {status && <p className="hint" role="status">{status}</p>}
-      <BoxGrid start={season.startDate} end={season.endDate} today={today} stamped={dates} onTap={setDay} tapStamped />
-      {day && (
-        <div className="dialog" role="dialog" aria-modal="true" aria-label="تصحيح الحضور">
-          <form onSubmit={save}>
-            <p>{removing ? 'حذف حضور' : 'إضافة حضور'} يوم <b>{dayName(day)} <bdi>{shortDate(day)}</bdi></b> (خانة {boxNumber(day, season.startDate)})</p>
-            <label>السبب<input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} required autoFocus /></label>
-            <div className="row">
-              <button className={removing ? 'danger' : 'primary'} disabled={busy || !reason.trim()}>{removing ? 'حذف الحضور' : 'إضافة الحضور'}</button>
-              <button type="button" onClick={close}>رجوع</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <BoxGrid start={season.startDate} end={season.endDate} today={today} stamped={dates} />
     </section>
   )
 }

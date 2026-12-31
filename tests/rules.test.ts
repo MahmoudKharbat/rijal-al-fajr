@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import {
-  collection, deleteDoc, doc, type Firestore, getDoc, getDocs, serverTimestamp, setDoc, Timestamp, updateDoc,
+  collection, deleteDoc, doc, type Firestore, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where,
 } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { addDays, localTime } from '../src/lib/dates'
@@ -118,8 +118,9 @@ describe('undo and corrections', () => {
     const s = await student()
     await ops.checkIn(as(S1.uid), S1, s, 'qr', today)
     expect(await ops.lastCheckIn(as(S1.uid), S1.uid, today)).toEqual({ studentId: s.id, date: today })
-    await assertFails(ops.removeAttendance(as(S2.uid), S2, s, today, 'undo'))
-    await ops.removeAttendance(as(S1.uid), S1, s, today, 'undo')
+    await assertFails(ops.removeAttendance(as(S2.uid), S2, s, today, 'undo', 'خطأ'))
+    await assertFails(ops.removeAttendance(as(S1.uid), S1, s, today, 'undo', ''))
+    await ops.removeAttendance(as(S1.uid), S1, s, today, 'undo', 'خطأ')
     expect(await records()).toBe(0)
     expect((await board(s)).dates).toEqual([])
     expect((await audits()).some((a) => a.action === 'undo' && a.actor === S1.uid)).toBe(true)
@@ -131,6 +132,22 @@ describe('undo and corrections', () => {
     const id = ops.attendanceId(today, s.id)
     await assertFails(deleteDoc(doc(as(S1.uid), 'attendance', id)))
     await assertFails(deleteDoc(doc(as(A.uid), 'attendance', id)))
+  })
+  it('a check-in can carry a note, and can be repeated after cancelling', async () => {
+    const s = await student(), db = as(S1.uid), saved = async () => (await getDocs(collection(as(A.uid), 'attendance'))).docs[0].data()
+    await assertFails(ops.checkIn(db, S1, s, 'manual', today, new Date(), 'x'.repeat(501)))
+    await ops.checkIn(db, S1, s, 'manual', today, new Date(), 'نسي البطاقة')
+    expect([(await saved()).note, (await saved()).recordedBy]).toEqual(['نسي البطاقة', S1.uid])
+    await ops.removeAttendance(as(A.uid), A, s, today, 'correction', 'لم يحضر')
+    expect(await ops.checkIn(db, S1, s, 'qr', today)).toBe('ok')
+  })
+  it('only admins can list who recorded whom', async () => {
+    const s = await student(), db = as(S2.uid)
+    await ops.checkIn(as(S1.uid), S1, s, 'qr', today)
+    await assertFails(getDocs(collection(db, 'attendance')))
+    await assertFails(getDocs(query(collection(db, 'attendance'), where('studentId', '==', s.id))))
+    expect(await ops.lastCheckIn(db, S2.uid, today)).toBeNull()
+    expect(await ops.checkIn(db, S2, s, 'qr', today)).toBe('duplicate')
   })
   it('admin corrections need a reason', async () => {
     const s = await student(), db = as(A.uid)

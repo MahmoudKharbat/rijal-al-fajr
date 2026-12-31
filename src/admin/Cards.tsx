@@ -2,7 +2,7 @@ import QRCode from 'qrcode'
 import { useEffect, useMemo, useState } from 'react'
 import { useData } from '../lib/store'
 import type { Student } from '../lib/types'
-import { gradeText } from '../ui/helpers'
+import { gradeText } from '../lib/grades'
 
 /** Sizes are in styles.css. Stickers match standard 63.5 × 38.1 mm sheets (Avery L7160). */
 const PER_PAGE = { card: 10, sticker: 21 }

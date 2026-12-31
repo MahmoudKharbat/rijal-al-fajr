@@ -5,7 +5,7 @@ import { checkIn } from '../lib/ops'
 import { useData } from '../lib/store'
 import type { Student } from '../lib/types'
 import { errorText } from '../ui/errors'
-import { gradeText } from '../ui/helpers'
+import { gradeText } from '../lib/grades'
 import { feedback, unlockSound } from './feedback'
 
 type Result = { kind: 'ok' | 'duplicate' | 'error'; title: string; name?: string; detail?: string }
@@ -30,13 +30,13 @@ export function useRecorder() {
   const show = useCallback((r: Result) => { feedback(r.kind); setResult(r) }, [])
 
   /** Resolves to 'ok', 'duplicate' or an error code. */
-  const record = useCallback(async (s: Student, method: 'qr' | 'manual'): Promise<string> => {
+  const record = useCallback(async (s: Student, method: 'qr' | 'manual', note = ''): Promise<string> => {
     if (working.current) return 'busy'
     working.current = true
     setBusy(true)
     try {
       const at = new Date(), { date } = localTime(at)
-      const r = await checkIn(db, actor, s, method, date, at)
+      const r = await checkIn(db, actor, s, method, date, at, note)
       const total = new Set([...(boards.get(s.id)?.dates ?? []), date]).size
       show({ kind: r, title: r === 'ok' ? 'تم تسجيل الحضور' : 'مسجّل اليوم من قبل', name: s.fullName, detail: `${s.grade ? `${gradeText(s.grade)} · ` : ''}المجموع ${total}` })
       return r

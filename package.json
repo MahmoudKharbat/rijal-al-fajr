@@ -14,17 +14,14 @@
   "dependencies": {
     "@fontsource-variable/cairo": "^6.0.0",
     "firebase": "^13.5.1",
-    "papaparse": "^5.7.2",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "read-excel-file": "^9.3.33",
     "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
     "@types/node": "^26.6.12",
-    "@types/papaparse": "^5.5.3",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

@@ -6,7 +6,7 @@ import { SEASON_ID } from '../lib/ops'
 import { confirmed, known, useNow, useSlow } from '../lib/store'
 import type { Board, Season } from '../lib/types'
 import { BoxGrid } from './BoxGrid'
-import { gradeText } from './helpers'
+import { gradeText } from '../lib/grades'
 
 const isToken = (t?: string) => !!t && /^[\w-]{22,64}$/.test(t)
 

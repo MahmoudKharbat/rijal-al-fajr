@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { matchesName, normalize } from '../src/lib/arabic'
 import { boxNumber, dayName, inSeason, localTime, seasonDates, windowState } from '../src/lib/dates'
-import { decodeCsv, parseTable } from '../src/lib/parse-students'
+import { gradeText, knownGrade } from '../src/lib/grades'
 import { currentStreak, longestStreak } from '../src/lib/streak'
 import { newToken } from '../src/lib/ops'
 import { cardLink, whatsappLink, whatsappNumber } from '../src/lib/whatsapp'
@@ -66,23 +66,11 @@ describe('Arabic search', () => {
   })
 })
 
-describe('student import', () => {
-  it('reads headers in any order, restores phone zeros, reports duplicates', () => {
-    const r = parseTable([
-      ['الصف', 'الاسم الثلاثي', 'رقم الهاتف'],
-      ['4', 'طالب تجريبي أول', 501234567],
-      ['5', 'طالب تجريبي اول', ''],
-      ['5', 'طالب موجود سابقا', ''],
-      ['6', '', '0500000000'],
-      ['', '', ''],
-    ], ['طالب موجود سابقاً'])
-    expect(r.rows).toEqual([{ fullName: 'طالب تجريبي أول', grade: '4', phone: '0501234567' }])
-    expect(r.duplicates).toHaveLength(2)
-    expect(r.skipped).toBe(1)
-  })
-  it('reads Windows-1256 CSV from Arabic Excel', () => {
-    const bytes = new Uint8Array([0xc7, 0xe1, 0xc7, 0xd3, 0xe3, 0x0a, 0xda, 0xe3, 0xd1])
-    expect(decodeCsv(bytes.buffer)).toEqual([['الاسم'], ['عمر']])
+describe('grades', () => {
+  it('shows list, numeric and typed grades the same way everywhere', () => {
+    for (const g of ['4', '٤', 'الرابع', 'الصف الرابع']) expect(gradeText(g)).toBe('الصف الرابع')
+    expect([gradeText('1'), gradeText('12'), gradeText('روضة'), gradeText('بستان')]).toEqual(['الصف الأول', 'الصف الثاني عشر', 'روضة', 'بستان'])
+    expect([gradeText(''), gradeText('4 ب'), knownGrade('4 ب'), knownGrade('13')]).toEqual(['', 'الصف 4 ب', undefined, undefined])
   })
 })
 
