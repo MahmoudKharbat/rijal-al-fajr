@@ -32,7 +32,13 @@ input[type=checkbox] { width: 24px; min-height: 24px; accent-color: var(--brown)
 label { display: grid; gap: .25rem; font-weight: 600; }
 label.check { display: flex; align-items: center; gap: .6rem; }
 .row { display: flex; flex-wrap: wrap; gap: .6rem; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+/* iPhones size time boxes by their own rules, so they overflow unless the native look is removed. */
+input[type=time] { -webkit-appearance: none; appearance: none; position: relative; display: block; min-width: 0; height: 52px; text-align: center; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+input[type=time]::-webkit-date-and-time-value { text-align: center; line-height: 40px; margin: 0; }
+input[type=time]::-webkit-datetime-edit { text-align: center; }
+/* Android and desktop: a tap anywhere in the box opens the time picker. */
+input[type=time]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
 .hint { color: var(--muted); }
 .error { color: var(--bad); font-weight: 600; }
 .file { position: relative; overflow: hidden; justify-self: start; }
