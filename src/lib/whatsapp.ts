@@ -13,7 +13,7 @@ export function whatsappNumber(phone: string): string | null {
   return international && /^[1-9]\d{7,14}$/.test(d) ? d : null
 }
 
-/** Forwards to the app; see shortlink/index.html. The '/' keeps WhatsApp from trimming a final - or _. */
+/** Opens the student's page; App.tsx reads the code. The '/' keeps WhatsApp from trimming a final - or _. */
 export const cardLink = (s: Pick<Student, 'viewToken'>) => `https://rijalfajr.web.app/#${s.viewToken}/`
 
 export function whatsappLink(number: string, name: string, link: string): string {

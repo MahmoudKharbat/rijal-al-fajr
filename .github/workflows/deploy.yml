@@ -1,4 +1,4 @@
-name: Test and deploy to GitHub Pages
+name: Test and deploy to Firebase Hosting
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: deploy
   cancel-in-progress: false
 
 jobs:
@@ -34,19 +34,42 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v4
-        with: { path: dist }
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist, retention-days: 1 }
 
   deploy:
     needs: [test, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      # Runs apart from npm ci, so no project dependency ever sees the key.
+      - name: Deploy to Firebase Hosting
+        env:
+          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RIJAL_AL_FAJR_56 }}
+        run: |
+          [ -n "$KEY" ] || { echo '::error::The Firebase key is not set. See "Deploy" in README.md.'; exit 1; }
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/key.json"
+          (umask 077; printf '%s' "$KEY" > "$GOOGLE_APPLICATION_CREDENTIALS")
+          npx -y firebase-tools@15 deploy --only hosting --project rijal-al-fajr-56 --non-interactive
+
+  # The old address only forwards, and only once the new one is up.
+  forward:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v5
+      - uses: actions/upload-pages-artifact@v4
+        with: { path: moved }
       - id: deployment
         uses: actions/deploy-pages@v4

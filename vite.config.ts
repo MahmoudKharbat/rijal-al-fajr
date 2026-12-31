@@ -3,12 +3,12 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
-  base: '/rijal-al-fajr/',
   build: { target: ['safari15', 'chrome100', 'firefox100'] }, // parents open the link on older phones too
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: null, // App.tsx registers it, for staff only
       manifest: {
         name: 'رجال الفجر', short_name: 'رجال الفجر', description: 'تسجيل حضور صلاة الفجر',
         lang: 'ar', dir: 'rtl', display: 'standalone', orientation: 'portrait',
