@@ -25,6 +25,9 @@ npm run dev:local
 - Hosting is free up to 10 GB of downloads a month. Above that Google disables the site until the next month.
 - Rules: `firebase deploy --only firestore`. This is separate from the app, so do it whenever `firebase/` changes.
 
+## Version
+Shown on the login page, from `package.json`. Before pushing: `npm version patch --no-git-tag-version` for a fix, `minor` for a new feature.
+
 ## How it works
 - `firebase/firestore.rules` is the server: roles, season dates, check-in window, card validity, lock and audit are enforced there.
 - `attendance/{season}_{date}_{student}` is the source of truth. The id makes a second check-in on one day impossible.

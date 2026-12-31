@@ -1,4 +1,4 @@
-import { EmailAuthProvider, reauthenticateWithCredential, signOut, updatePassword } from 'firebase/auth'
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth'
 import { collection, onSnapshot } from 'firebase/firestore'
 import { type FormEvent, useEffect, useState } from 'react'
 import { fromHHMM, toHHMM } from '../lib/dates'
@@ -31,7 +31,6 @@ export function Settings() {
       <WindowForm />
       <Users />
       <PasswordForm />
-      <button onClick={() => signOut(auth)}>خروج</button>
     </>
   )
 }

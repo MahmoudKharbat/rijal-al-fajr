@@ -1,8 +1,7 @@
-import { signOut } from 'firebase/auth'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { matchesName } from '../lib/arabic'
 import { boxNumber, dayName, shortDate, toHHMM, windowState } from '../lib/dates'
-import { auth, db } from '../lib/firebase'
+import { db } from '../lib/firebase'
 import { lastCheckIn, removeAttendance } from '../lib/ops'
 import { useData, useNow } from '../lib/store'
 import type { Student } from '../lib/types'
@@ -97,7 +96,6 @@ export function Stamper() {
         {message && <p className="hint" role="status">{message}</p>}
         <div className="row">
           {!locked && <button onClick={askUndo}>تراجع عن آخر تسجيل</button>}
-          {me.role !== 'admin' && <button className="quiet" onClick={() => signOut(auth)}>خروج</button>}
         </div>
       </section>
 

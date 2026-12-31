@@ -3,6 +3,9 @@ import { type FormEvent, useState } from 'react'
 import { auth, loginEmail } from '../lib/firebase'
 import { errorText } from './errors'
 
+/** From package.json; set in vite.config.ts. */
+declare const __APP_VERSION__: string
+
 export function Login() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -33,6 +36,7 @@ export function Login() {
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? 'جارٍ الدخول…' : 'دخول'}</button>
+        <p className="version">الإصدار <bdi>{__APP_VERSION__}</bdi></p>
       </form>
     </main>
   )

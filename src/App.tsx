@@ -3,6 +3,7 @@ import { Component, lazy, type ReactNode, Suspense, useEffect } from 'react'
 import { auth } from './lib/firebase'
 import { DataProvider, useRoute, useSession, useSlow } from './lib/store'
 import { Login } from './ui/Login'
+import { Logout } from './ui/Logout'
 
 // Loaded only when needed, so a parent's page does not download the scanner.
 const ByName = lazy(() => import('./stamper/ByName').then((m) => ({ default: m.ByName })))
@@ -60,6 +61,7 @@ export function App() {
       <Suspense fallback={loading}>
         {route === '/stamps' ? <ByName /> : staff.role === 'admin' && route !== '/' ? <Admin route={route} /> : <Stamper />}
       </Suspense>
+      <Logout />
       <Tabs route={route} admin={staff.role === 'admin'} />
     </DataProvider>
   )
