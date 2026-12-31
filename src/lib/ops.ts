@@ -1,7 +1,7 @@
 /** Every write to the database. The matching checks are in firebase/firestore.rules. */
 import {
-  type Firestore, type Transaction, arrayRemove, arrayUnion, collection, doc, getDocFromServer, getDocsFromServer, query,
-  runTransaction, serverTimestamp, Timestamp, where,
+  type Firestore, type Transaction, arrayRemove, arrayUnion, collection, doc, getDocFromServer,
+  runTransaction, serverTimestamp, Timestamp,
 } from 'firebase/firestore'
 import type { Actor, Method, Role, Season, Student } from './types'
 
@@ -68,15 +68,6 @@ export async function checkIn(
     if ((e as { code?: string }).code === 'permission-denied' && (await limited(() => getDocFromServer(ref), 5_000)).exists()) return 'duplicate'
     throw e
   }
-}
-
-export interface LastCheckIn { studentId: string; date: string }
-
-export async function lastCheckIn(db: Firestore, uid: string, date: string): Promise<LastCheckIn | null> {
-  const snap = await limited(() => getDocsFromServer(query(collection(db, 'attendance'), where('recordedBy', '==', uid), where('date', '==', date))))
-  const live = snap.docs.map((d) => d.data()).filter((d) => d.method === 'qr' || d.method === 'manual')
-  live.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis())
-  return live[0] ? { studentId: live[0].studentId, date } : null
 }
 
 /** Removes one attendance record: a registrar's undo or an admin's correction. The rules require a reason. */

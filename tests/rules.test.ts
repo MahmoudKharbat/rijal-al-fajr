@@ -27,6 +27,8 @@ async function student(): Promise<Student> {
 }
 const board = async (s: Student) => (await getDoc(doc(as(A.uid), 'boards', s.viewToken))).data()!
 const records = async () => (await getDocs(collection(as(A.uid), 'attendance'))).size
+/** What the by-name screen asks for: this person's own check-ins today. */
+const own = async (uid: string) => (await getDocs(query(collection(as(uid), 'attendance'), where('recordedBy', '==', uid), where('date', '==', today)))).size
 const audits = async () => (await getDocs(collection(as(A.uid), 'audit'))).docs.map((d) => d.data())
 
 beforeAll(async () => {
@@ -106,7 +108,7 @@ describe('undo and corrections', () => {
   it('a stamper undoes only their own check-in, with an audit entry', async () => {
     const s = await student()
     await ops.checkIn(as(S1.uid), S1, s, 'qr', today)
-    expect(await ops.lastCheckIn(as(S1.uid), S1.uid, today)).toEqual({ studentId: s.id, date: today })
+    expect(await own(S1.uid)).toBe(1)
     await assertFails(ops.removeAttendance(as(S2.uid), S2, s, today, 'undo', 'خطأ'))
     await assertFails(ops.removeAttendance(as(S1.uid), S1, s, today, 'undo', ''))
     await ops.removeAttendance(as(S1.uid), S1, s, today, 'undo', 'خطأ')
@@ -135,7 +137,7 @@ describe('undo and corrections', () => {
     await ops.checkIn(as(S1.uid), S1, s, 'qr', today)
     await assertFails(getDocs(collection(db, 'attendance')))
     await assertFails(getDocs(query(collection(db, 'attendance'), where('studentId', '==', s.id))))
-    expect(await ops.lastCheckIn(db, S2.uid, today)).toBeNull()
+    expect(await own(S2.uid)).toBe(0)
     expect(await ops.checkIn(db, S2, s, 'qr', today)).toBe('duplicate')
   })
   it('admin corrections need a reason', async () => {

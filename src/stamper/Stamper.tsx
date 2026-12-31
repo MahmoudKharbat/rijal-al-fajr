@@ -1,30 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { matchesName } from '../lib/arabic'
 import { boxNumber, dayName, shortDate, toHHMM, windowState } from '../lib/dates'
-import { db } from '../lib/firebase'
-import { lastCheckIn, removeAttendance } from '../lib/ops'
 import { useData, useNow } from '../lib/store'
 import type { Student } from '../lib/types'
-import { errorText } from '../ui/errors'
 import { gradeText } from '../lib/grades'
-import { NoteDialog } from '../ui/NoteDialog'
 import { Camera } from './Camera'
 import { useRecorder } from './record'
 
 export function Stamper() {
-  const { season, students, boards, actor, me } = useData()
+  const { season, students, boards, me } = useData()
   const now = useNow()
   const state = windowState(now, season)
   const locked = season.locked && me.role !== 'admin'
   const open = state === 'open' && !locked
   const { busy, result, working, show, record: save, outcome } = useRecorder()
   const [query, setQuery] = useState('')
-  const [undo, setUndo] = useState<Student>()
-  const [message, setMessage] = useState('')
   const lastSeen = useRef({ text: '', at: 0 })
 
   const record = useCallback(async (s: Student, method: 'qr' | 'manual') => {
-    setMessage('')
     const r = await save(s, method)
     if (method === 'manual' && (r === 'ok' || r === 'duplicate')) setQuery('')
     // A card still held in front of the camera is tried again by itself.
@@ -53,20 +46,6 @@ export function Stamper() {
   const found = useMemo(
     () => (query.trim() ? students.filter((s) => s.active && matchesName(s.fullName, query)).slice(0, 20) : []), [students, query])
 
-  async function askUndo() {
-    setMessage('')
-    try {
-      const last = await lastCheckIn(db, actor.uid, now.date)
-      const s = last && students.find((x) => x.id === last.studentId)
-      if (s) setUndo(s); else setMessage('لا يوجد تسجيل لك اليوم للتراجع عنه.')
-    } catch (e) { setMessage(errorText(e)) }
-  }
-  async function confirmUndo(note: string) {
-    const s = undo!
-    await removeAttendance(db, actor, s, now.date, 'undo', note)
-    setUndo(undefined); setMessage(`أُلغي تسجيل ${s.fullName}.`)
-  }
-
   return (
     <main className="stamper with-tabs">
       <header className="bar">
@@ -77,7 +56,7 @@ export function Stamper() {
         <div className="count"><b>{count}</b><span>حضروا اليوم</span></div>
       </header>
 
-      {open ? <Camera paused={busy || !!result || !!undo} onCode={onCode} /> : <Closed state={locked ? 'locked' : state} opens={season.opensMin} closes={season.closesMin} />}
+      {open ? <Camera paused={busy || !!result} onCode={onCode} /> : <Closed state={locked ? 'locked' : state} opens={season.opensMin} closes={season.closesMin} />}
 
       <section className="search">
         {open && <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث بالاسم" aria-label="ابحث بالاسم" enterKeyHint="search" />}
@@ -93,18 +72,9 @@ export function Stamper() {
             )
           })}
         </ul>}
-        {message && <p className="hint" role="status">{message}</p>}
-        <div className="row">
-          {!locked && <button onClick={askUndo}>تراجع عن آخر تسجيل</button>}
-        </div>
       </section>
 
       {outcome}
-      {undo && (
-        <NoteDialog label="تأكيد التراجع" action="إلغاء التسجيل" danger required onSave={confirmUndo} onClose={() => setUndo(undefined)}>
-          إلغاء تسجيل حضور <b>{undo.fullName}</b> اليوم؟
-        </NoteDialog>
-      )}
     </main>
   )
 }
