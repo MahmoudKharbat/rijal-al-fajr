@@ -83,7 +83,7 @@ function Corrections({ student }: { student: Student }) {
   return (
     <section>
       <h2>الحضور <small>{dates.length}</small></h2>
-      <p className="hint">اضغط على أي يوم لتصحيحه. لإدخال أختام كثيرة استعمل <a href={`#/stamps/${student.id}`}>أختام سابقة</a>.</p>
+      <p className="hint">اضغط على أي يوم لتصحيحه. لإدخال أختام كثيرة استعمل <a href={`#/stamps/${student.id}`}>إدخال أيام سابقة</a>.</p>
       {status && <p className="hint" role="status">{status}</p>}
       <BoxGrid start={season.startDate} end={season.endDate} today={today} stamped={dates} onTap={setDay} tapStamped />
       {day && (

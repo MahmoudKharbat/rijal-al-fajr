@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { matchesName } from '../lib/arabic'
 import { db } from '../lib/firebase'
 import { addDates } from '../lib/ops'
 import { useData, useDates, useNow } from '../lib/store'
@@ -8,28 +7,12 @@ import { BoxGrid } from '../ui/BoxGrid'
 import { errorText } from '../ui/errors'
 import { gradeText, leaveTo } from '../ui/helpers'
 
-/** Fast entry of old paper stamps: pick a student, tap days, save, next. */
+/** Fast entry of old paper stamps: open a student from the by-name screen, tap days, save, next. */
 export function Stamps({ studentId }: { studentId?: string }) {
-  const { students, boards } = useData()
-  const [q, setQ] = useState('')
-  const active = students.filter((s) => s.active)
+  const active = useData().students.filter((s) => s.active)
   const student = active.find((s) => s.id === studentId)
-  if (student) return <Entry student={student} next={active[active.indexOf(student) + 1]} />
-  const shown = q.trim() ? active.filter((s) => matchesName(s.fullName, q)) : active
-  return (
-    <>
-      <h1>أختام سابقة</h1>
-      <p className="hint">اختر الطالب، ثم اضغط على الأيام المختومة في دفتره.</p>
-      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالاسم" aria-label="ابحث بالاسم" />
-      <ul className="list">
-        {shown.map((s) => (
-          <li key={s.id}><a href={`#/stamps/${s.id}`}>
-            <span><b>{s.fullName}</b><small>{gradeText(s.grade)}</small></span><em>{boards.get(s.id)?.dates.length ?? 0}</em>
-          </a></li>
-        ))}
-      </ul>
-    </>
-  )
+  if (!student) return <p className="hint">الطالب غير موجود أو غير فعّال.</p>
+  return <Entry student={student} next={active[active.indexOf(student) + 1]} />
 }
 
 function Entry({ student, next }: { student: Student; next?: Student }) {
@@ -56,7 +39,7 @@ function Entry({ student, next }: { student: Student; next?: Student }) {
     <>
       <a className="back" href="#/stamps">كل الطلاب</a>
       <h1>{student.fullName}</h1>
-      <p className="hint">{gradeText(student.grade)}{student.grade && ' · '}المسجّل {dates.length}</p>
+      <p className="hint">اضغط على الأيام المختومة في دفتره. {gradeText(student.grade)}{student.grade && ' · '}المسجّل {dates.length}</p>
       <BoxGrid start={season.startDate} end={season.endDate} today={today} stamped={dates} picked={picked} onTap={toggle} />
       <div className="savebar">
         {status && <p className="error" role="alert">{status}</p>}

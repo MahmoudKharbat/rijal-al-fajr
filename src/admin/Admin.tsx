@@ -1,5 +1,6 @@
 import { Cards } from './Cards'
 import { Settings } from './Settings'
+import { Stats } from './Stats'
 import { Stamps } from './Stamps'
 import { ImportStudents } from './ImportStudents'
 import { StudentPage } from './StudentPage'
@@ -10,6 +11,7 @@ export default function Admin({ route }: { route: string }) {
   return (
     <main className="admin with-tabs">
       {section === 'stamps' ? <Stamps key={id} studentId={id} />
+        : section === 'stats' ? <Stats />
         : section === 'settings' ? <Settings />
         : id === 'import' ? <ImportStudents />
         : id === 'cards' ? <Cards key={sub} studentId={sub} />

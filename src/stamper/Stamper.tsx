@@ -1,17 +1,15 @@
 import { signOut } from 'firebase/auth'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { matchesName } from '../lib/arabic'
-import { boxNumber, dayName, localTime, shortDate, toHHMM, windowState } from '../lib/dates'
+import { boxNumber, dayName, shortDate, toHHMM, windowState } from '../lib/dates'
 import { auth, db } from '../lib/firebase'
-import { checkIn, lastCheckIn, removeAttendance } from '../lib/ops'
+import { lastCheckIn, removeAttendance } from '../lib/ops'
 import { useData, useNow } from '../lib/store'
 import type { Student } from '../lib/types'
 import { errorText } from '../ui/errors'
 import { gradeText } from '../ui/helpers'
 import { Camera } from './Camera'
-import { feedback, unlockSound } from './feedback'
-
-type Result = { kind: 'ok' | 'duplicate' | 'error'; title: string; name?: string; detail?: string }
+import { useRecorder } from './record'
 
 export function Stamper() {
   const { season, students, boards, actor, me } = useData()
@@ -19,48 +17,19 @@ export function Stamper() {
   const state = windowState(now, season)
   const locked = season.locked && me.role !== 'admin'
   const open = state === 'open' && !locked
-  const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState<Result>()
+  const { busy, result, working, show, record: save, outcome } = useRecorder()
   const [query, setQuery] = useState('')
   const [undo, setUndo] = useState<Student>()
   const [message, setMessage] = useState('')
-  const working = useRef(false)
   const lastSeen = useRef({ text: '', at: 0 })
 
-  useEffect(() => {
-    addEventListener('pointerdown', unlockSound)
-    return () => removeEventListener('pointerdown', unlockSound)
-  }, [])
-  useEffect(() => {
-    if (!result) return
-    const t = setTimeout(() => setResult(undefined), result.kind === 'error' ? 2500 : 1500)
-    return () => clearTimeout(t)
-  }, [result])
-
-  const show = useCallback((r: Result) => { feedback(r.kind); setResult(r) }, [])
-
   const record = useCallback(async (s: Student, method: 'qr' | 'manual') => {
-    if (working.current) return
-    working.current = true
-    setBusy(true); setMessage('')
-    try {
-      const at = new Date(), { date } = localTime(at)
-      const r = await checkIn(db, actor, s, method, date, at)
-      const total = new Set([...(boards.get(s.id)?.dates ?? []), date]).size
-      show({ kind: r, title: r === 'ok' ? 'تم تسجيل الحضور' : 'مسجّل اليوم من قبل', name: s.fullName, detail: `${s.grade ? `${gradeText(s.grade)} · ` : ''}المجموع ${total}` })
-      if (method === 'manual') setQuery('')
-    } catch (e) {
-      const code = (e as { code?: string }).code
-      show(code === 'timeout'
-        ? { kind: 'error', title: 'لم نتأكد من التسجيل', name: s.fullName, detail: 'الاتصال ضعيف. أعد المحاولة، ولن يُحسب الحضور مرتين.' }
-        : { kind: 'error', title: 'لم يُسجَّل الحضور', name: s.fullName, detail: errorText(e) })
-      // A card still held in front of the camera is tried again by itself.
-      if (code === 'timeout' || code === 'unavailable') lastSeen.current.text = ''
-    } finally {
-      working.current = false
-      setBusy(false)
-    }
-  }, [actor, boards, show])
+    setMessage('')
+    const r = await save(s, method)
+    if (method === 'manual' && (r === 'ok' || r === 'duplicate')) setQuery('')
+    // A card still held in front of the camera is tried again by itself.
+    if (r === 'timeout' || r === 'unavailable') lastSeen.current.text = ''
+  }, [save])
 
   const onCode = useCallback((text: string) => {
     if (working.current) return
@@ -100,7 +69,7 @@ export function Stamper() {
   }
 
   return (
-    <main className={`stamper${me.role === 'admin' ? ' with-tabs' : ''}`}>
+    <main className="stamper with-tabs">
       <header className="bar">
         <div>
           <strong>{dayName(now.date)} <bdi>{shortDate(now.date)}</bdi></strong>
@@ -132,15 +101,7 @@ export function Stamper() {
         </div>
       </section>
 
-      {busy && <div className="saving" role="status">جارٍ التسجيل…</div>}
-      {result && (
-        <button className={`result ${result.kind}`} onClick={() => setResult(undefined)} aria-live="assertive">
-          <span className="mark" aria-hidden>{{ ok: '✓', duplicate: '!', error: '✕' }[result.kind]}</span>
-          <strong>{result.title}</strong>
-          {result.name && <b>{result.name}</b>}
-          {result.detail && <span>{result.detail}</span>}
-        </button>
-      )}
+      {outcome}
       {undo && (
         <div className="dialog" role="dialog" aria-modal="true" aria-label="تأكيد التراجع">
           <div>
@@ -153,7 +114,7 @@ export function Stamper() {
   )
 }
 
-function Closed({ state, opens, closes }: { state: string; opens: number; closes: number }) {
+export function Closed({ state, opens, closes }: { state: string; opens: number; closes: number }) {
   const text: Record<string, string> = {
     before: 'لم يبدأ وقت التسجيل بعد', after: 'انتهى وقت التسجيل اليوم',
     'off-season': 'اليوم خارج أيام المسابقة', locked: 'أُغلقت المسابقة',

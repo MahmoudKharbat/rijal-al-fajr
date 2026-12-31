@@ -2,6 +2,7 @@ import { signOut } from 'firebase/auth'
 import { Component, lazy, type ReactNode, Suspense } from 'react'
 import { auth } from './lib/firebase'
 import { DataProvider, useRoute, useSession, useSlow } from './lib/store'
+import { ByName } from './stamper/ByName'
 import { Stamper } from './stamper/Stamper'
 import { Login } from './ui/Login'
 
@@ -49,18 +50,19 @@ export function App() {
   return (
     <DataProvider me={staff} fallback={(failed) => failed
       ? <Notice text="تعذّر تحميل البيانات. تأكد من الاتصال ثم أعد المحاولة." retry exit /> : loading}>
-      {staff.role === 'admin' && route !== '/' ? <Suspense fallback={loading}><Admin route={route} /></Suspense> : <Stamper />}
-      {staff.role === 'admin' && <AdminNav route={route} />}
+      {route === '/stamps' ? <ByName /> : staff.role === 'admin' && route !== '/' ? <Suspense fallback={loading}><Admin route={route} /></Suspense> : <Stamper />}
+      <Tabs route={route} admin={staff.role === 'admin'} />
     </DataProvider>
   )
 }
 
-function AdminNav({ route }: { route: string }) {
-  const items = [['/', 'المسح'], ['/students', 'الطلاب'], ['/stamps', 'أختام سابقة'], ['/settings', 'الإعدادات']]
+function Tabs({ route, admin }: { route: string; admin: boolean }) {
+  const items = [['/', 'المسح'], ['/stamps', 'ختم بالاسم']]
+  if (admin) items.push(['/students', 'الطلاب'], ['/stats', 'الإحصائيات والترتيب'], ['/settings', 'الإعدادات'])
   return (
     <nav className="tabs">
       {items.map(([to, label]) => (
-        <a key={to} href={`#${to}`} aria-current={(to === '/' ? route === '/' : route.startsWith(to)) ? 'page' : undefined}>{label}</a>
+        <a key={to} href={`#${to}`} aria-current={(to === '/' ? !items.some(([t]) => t !== '/' && route.startsWith(t)) : route.startsWith(to)) ? 'page' : undefined}>{label}</a>
       ))}
     </nav>
   )
