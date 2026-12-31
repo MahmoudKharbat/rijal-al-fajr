@@ -190,7 +190,7 @@ export async function getPhone(db: Firestore, studentId: string): Promise<string
 // ---------- staff and settings ----------
 
 export async function saveStaff(
-  db: Firestore, actor: Actor, uid: string, next: { name: string; username: string; role: Role; active: boolean }, before: unknown,
+  db: Firestore, actor: Actor, uid: string, next: { name: string; username: string; role: Role; active: boolean; deleted?: boolean }, before: unknown,
 ) {
   await save(db, async (tx) => {
     const audit = newAudit(db)

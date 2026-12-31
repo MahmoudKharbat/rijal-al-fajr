@@ -229,6 +229,10 @@ describe('permissions', () => {
     await ops.updateStudent(db, A, s, { fullName: 'اسم جديد', grade: '5', phone: '1', active: false })
     expect((await board(s)).name).toBe('اسم جديد')
     await ops.saveStaff(db, A, 'new', { name: 'x', username: 'new', role: 'stamper', active: true }, null)
+    // A deleted registrar loses access at once.
+    await assertSucceeds(getDocs(collection(as('st2'), 'students')))
+    await ops.saveStaff(db, A, 'st2', { name: 'x', username: 'st2', role: 'stamper', active: false, deleted: true }, null)
+    await assertFails(getDocs(collection(as('st2'), 'students')))
     const a = (await getDocs(collection(db, 'audit'))).docs[0].ref
     await assertFails(updateDoc(a, { reason: 'x' }))
     await assertFails(deleteDoc(a))

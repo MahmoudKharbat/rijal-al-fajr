@@ -59,6 +59,8 @@ function Users() {
   const { actor, me } = useData()
   const [users, setUsers] = useState<Staff[]>([])
   const [error, setError] = useState('')
+  const [removing, setRemoving] = useState<Staff>()
+  const [busy, setBusy] = useState(false)
   useEffect(() => onSnapshot(collection(db, 'users'),
     (q) => setUsers(q.docs.map((d) => ({ id: d.id, ...d.data() }) as Staff)), (e) => setError(errorText(e))), [])
 
@@ -73,18 +75,40 @@ function Users() {
     const before = { name: u.name, username: u.username, role: u.role, active: u.active }
     try { await saveStaff(db, actor, u.id, { ...before, active: !u.active }, before) } catch (e) { setError(errorText(e)) }
   }
+  // The app cannot erase another person's login, so the account is blocked by the rules and hidden here.
+  async function remove() {
+    const u = removing!, before = { name: u.name, username: u.username, role: u.role, active: u.active }
+    setBusy(true); setError('')
+    try { await saveStaff(db, actor, u.id, { ...before, active: false, deleted: true }, before) } catch (e) { setError(errorText(e)) }
+    setBusy(false); setRemoving(undefined)
+  }
   return (
     <section className="card">
       <h2>المستخدمون</h2>
       {error && <p className="error" role="alert">{error}</p>}
       <ul className="list">
-        {users.map((u) => (
+        {users.filter((u) => !u.deleted).map((u) => (
           <li key={u.id} className={u.active ? '' : 'off'}>
             <span><b>{u.name}</b><small><bdi>{u.username}</bdi> · {ROLE[u.role]}</small></span>
-            {u.id !== me.id && u.id !== 'owner' && <button onClick={() => toggle(u)}>{u.active ? 'إيقاف' : 'تفعيل'}</button>}
+            {u.id !== me.id && u.id !== 'owner' && <div className="actions">
+              <button onClick={() => toggle(u)}>{u.active ? 'إيقاف' : 'تفعيل'}</button>
+              {u.role === 'stamper' && <button className="danger" aria-label={`حذف ${u.name}`} onClick={() => setRemoving(u)}>حذف</button>}
+            </div>}
           </li>
         ))}
       </ul>
+      {removing && (
+        <div className="dialog" role="dialog" aria-modal="true" aria-label="حذف المسجّل">
+          <div>
+            <p>حذف حساب <b>{removing.name}</b> (<bdi>{removing.username}</bdi>) نهائيًا؟</p>
+            <p className="hint">لن يستطيع الدخول بعد الآن. يبقى الحضور الذي سجّله كما هو، ولا يمكن إنشاء حساب جديد باسم المستخدم نفسه.</p>
+            <div className="row">
+              <button className="danger" disabled={busy} onClick={remove}>{busy ? 'جارٍ الحذف…' : 'حذف الحساب'}</button>
+              <button disabled={busy} onClick={() => setRemoving(undefined)}>رجوع</button>
+            </div>
+          </div>
+        </div>
+      )}
       <form onSubmit={f.onSubmit}>
         <h3>حساب جديد</h3>
         <label>الاسم<input name="name" maxLength={60} required /></label>

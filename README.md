@@ -41,6 +41,7 @@ Shown on the login page, from `package.json`. Before pushing: `npm version patch
 
 ## Differences from the original spec
 Free static hosting cannot run a server, so Firestore replaces PostgreSQL and Express, and Firebase Auth replaces cookie sessions.
+Deleting a registrar blocks and hides the account; the login itself stays in Firebase Auth, so its username cannot be reused.
 An admin cannot reset someone else's password from the app: stop the old account and create a new one,
 or have the project owner do it in the Firebase console.
 

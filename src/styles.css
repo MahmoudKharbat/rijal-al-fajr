@@ -94,6 +94,7 @@ input[type=time]::-webkit-calendar-picker-indicator { position: absolute; inset:
 .list button { flex: none; }
 .list li.by-name { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 60px; }
 .list li.by-name > a { flex: 1; min-width: 0; }
+.actions { display: flex; gap: .5rem; flex: none; }
 .done-today { display: flex; align-items: center; gap: .75rem; flex: none; }
 .off b { color: var(--muted); text-decoration: line-through; }
 
