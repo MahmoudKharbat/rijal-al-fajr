@@ -45,5 +45,5 @@ An admin cannot reset someone else's password from the app: stop the old account
 or have the project owner do it in the Firebase console.
 
 ## Status
-Done: login, students, old stamps, scanner, check-in by name (all staff), undo, corrections, card and sticker printing, sending the card by WhatsApp, deleting a student (admins only).
-Next: offline queue; statistics and leaderboard (the tab is an empty placeholder), export, season lock. Daily backups are in the private repo `rijal-al-fajr-backup`.
+Done: login, students, old stamps, scanner, check-in by name (all staff), undo, corrections, card and sticker printing, sending the card by WhatsApp, deleting a student, statistics and leaderboard (admins only).
+Next: offline queue; export, season lock. Daily backups are in the private repo `rijal-al-fajr-backup`.

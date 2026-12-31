@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { matchesName, normalize } from '../src/lib/arabic'
 import { boxNumber, dayName, inSeason, localTime, seasonDates, windowState } from '../src/lib/dates'
 import { gradeText, knownGrade } from '../src/lib/grades'
+import { leaderboard, perDay, perGrade } from '../src/lib/stats'
 import { currentStreak, longestStreak } from '../src/lib/streak'
 import { newToken } from '../src/lib/ops'
 import { cardLink, whatsappLink, whatsappNumber } from '../src/lib/whatsapp'
@@ -54,6 +55,29 @@ describe('streaks', () => {
     expect(currentStreak(d, '2026-12-28')).toBe(3)
     expect(currentStreak(d, '2026-12-29')).toBe(3)
     expect(currentStreak(d, '2026-12-30')).toBe(0)
+  })
+})
+
+describe('statistics', () => {
+  const e = (id: string, grade: string, ...dates: string[]) => ({ id, name: id, grade, dates })
+  const list = [
+    e('a', '4', '2026-12-12', '2026-12-14', '2026-12-16'), // 3 days, no run
+    e('b', 'الرابع', '2026-12-12', '2026-12-13', '2026-12-14'), // 3 days in a row
+    e('c', 'روضة', '2026-12-12', '2026-12-13', '2026-12-14'), e('d', ''),
+  ]
+  const places = (by: 'total' | 'longest', l = list) => leaderboard(l, '2026-12-16', by).map((r) => `${r.rank}${r.id}`)
+  it('ranks by total, breaks ties by streak, and shares equal places', () => {
+    expect(places('total')).toEqual(['1b', '1c', '3a', '4d'])
+    expect(places('longest', [...list, e('f', '', '2026-12-12', '2026-12-13', '2026-12-15', '2026-12-16')])).toEqual(['1b', '1c', '3f', '4a', '5d'])
+  })
+  it('counts each day, including empty ones', () => {
+    expect(perDay(list, S, '2026-12-16').map((d) => d.count)).toEqual([3, 2, 3, 0, 1])
+    expect(perDay(list, S, '2026-12-11')).toEqual([])
+  })
+  it('gives the rate per grade in school order, joining spellings', () => {
+    expect(perGrade(list, ['2026-12-12', '2026-12-13'])).toEqual([
+      { grade: 'روضة', students: 1, rate: 1 }, { grade: 'الصف الرابع', students: 2, rate: 0.75 }, { grade: '', students: 1, rate: 0 }])
+    expect(perGrade(list, [])[0].rate).toBe(0)
   })
 })
 
