@@ -34,6 +34,10 @@ export function useSession(): { user: User | null | undefined; staff: Staff | nu
   return { user, staff }
 }
 
+/** Leaves out days that are not counted, so no screen shows or adds them up. */
+export const countedOnly = (b: Board, s: Season): Board =>
+  s.skipped?.length ? { ...b, dates: b.dates.filter((d) => !s.skipped!.includes(d)) } : b
+
 interface Data {
   me: Staff; actor: Actor; season: Season
   students: Student[]; boards: Map<string, Board>
@@ -60,9 +64,11 @@ export function DataProvider({ me, children, fallback }: { me: Staff; children: 
     ]
     return () => stops.forEach((s) => s())
   }, [])
+  const counted = useMemo(
+    () => boards && season && new Map([...boards].map(([id, b]) => [id, countedOnly(b, season)])), [boards, season])
   const value = useMemo(
-    () => (season && students && boards ? { me, actor: { uid: me.id, name: me.name }, season, students, boards } : null),
-    [me, season, students, boards])
+    () => (season && students && counted ? { me, actor: { uid: me.id, name: me.name }, season, students, boards: counted } : null),
+    [me, season, students, counted])
   return value && !failed ? <Ctx value={value}>{children}</Ctx> : <>{fallback(failed)}</>
 }
 

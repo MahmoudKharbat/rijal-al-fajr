@@ -82,7 +82,7 @@ export function Stamper() {
 export function Closed({ state, opens, closes }: { state: string; opens: number; closes: number }) {
   const text: Record<string, string> = {
     before: 'لم يبدأ وقت التسجيل بعد', after: 'انتهى وقت التسجيل اليوم',
-    'off-season': 'اليوم خارج أيام المسابقة', locked: 'أُغلقت المسابقة',
+    'off-season': 'اليوم خارج أيام المسابقة', locked: 'أُغلقت المسابقة', skipped: 'هذا اليوم لا يُحسب في المسابقة',
   }
   return (
     <div className="closed">

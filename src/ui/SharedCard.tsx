@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import { db } from '../lib/firebase'
 import { SEASON_ID } from '../lib/ops'
-import { confirmed, known, useNow, useSlow } from '../lib/store'
+import { confirmed, countedOnly, known, useNow, useSlow } from '../lib/store'
 import type { Board, Season } from '../lib/types'
 import { BoxGrid } from './BoxGrid'
 import { HomeCheckIn } from './HomeCheckIn'
@@ -19,8 +19,9 @@ const isToken = (t?: string) => !!t && /^[\w-]{22,64}$/.test(t)
 export default function SharedCard({ viewToken, oldCard }: { viewToken?: string; oldCard?: string }) {
   const { date: today } = useNow()
   // undefined = loading, null = not there (wrong link, or the student was deleted)
-  const [board, setBoard] = useState<Board | null | undefined>(isToken(viewToken) ? undefined : null)
+  const [saved, setBoard] = useState<Board | null | undefined>(isToken(viewToken) ? undefined : null)
   const [season, setSeason] = useState<Season | null>()
+  const board = saved && season ? countedOnly(saved, season) : saved
   const [failed, setFailed] = useState(false)
   const slow = useSlow()
   const [src, setSrc] = useState('')
@@ -54,7 +55,7 @@ export default function SharedCard({ viewToken, oldCard }: { viewToken?: string;
           <h2>{board.name}</h2>
           {board.grade && <p className="hint">{gradeText(board.grade)}</p>}
           <h2>سجل الحضور <small>{board.dates.length}</small></h2>
-          <BoxGrid start={season.startDate} end={season.endDate} today={today} stamped={board.dates} />
+          <BoxGrid start={season.startDate} end={season.endDate} today={today} stamped={board.dates} skipped={season.skipped} />
         </section>
       ) : <>
         <p className="hint" role="status">

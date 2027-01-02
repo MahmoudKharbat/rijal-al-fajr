@@ -50,10 +50,12 @@ service cloud.firestore {
     function day(s) {
       return timestamp.date(int(s.split('-')[0]), int(s.split('-')[1]), int(s.split('-')[2]));
     }
+    // A day of the season that counts. Days an admin marked as not counted accept no records at all.
     function inSeason(s) {
       return s is string && s.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && day(s) >= day(season().startDate) && day(s) <= day(season().endDate)
-        && int(s.split('-')[1]) == day(s).month() && int(s.split('-')[2]) == day(s).day();
+        && int(s.split('-')[1]) == day(s).month() && int(s.split('-')[2]) == day(s).day()
+        && !(s in season().get('skipped', []));
     }
     function minuteOfDay(t) { return local(t).hours() * 60 + local(t).minutes(); }
 

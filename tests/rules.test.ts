@@ -167,6 +167,18 @@ describe('home mode', () => {
     await ops.saveDailyWindows(as(A.uid), A, {})
     await assertFails(ops.homeCheckIn(visitor(), s.viewToken, today))
   })
+  it('accepts no records on a day that is not counted, until it is restored', async () => {
+    const s = await student()
+    await setSeason({ homeMode: true })
+    await assertFails(ops.saveSkipped(as(S1.uid), S1, today, true))
+    await ops.saveSkipped(as(A.uid), A, today, true)
+    await assertFails(ops.homeCheckIn(visitor(), s.viewToken, today))
+    await assertFails(ops.checkIn(as(S1.uid), S1, s, 'qr', today))
+    await assertFails(ops.addDates(as(A.uid), A, s, [today], 'import'))
+    expect(await ops.addDates(as(A.uid), A, s, [addDays(today, -1)], 'import')).toBe(1)
+    await ops.saveSkipped(as(A.uid), A, today, false)
+    expect(await ops.homeCheckIn(visitor(), s.viewToken, today)).toBe('ok')
+  })
   it('opens nothing else to people without a login', async () => {
     const s = await student(), db = visitor(), ref = doc(db, 'boards', s.viewToken)
     const record = { studentId: s.id, date: today, method: 'home', recordedBy: 'student', scannedAt: serverTimestamp(), createdAt: serverTimestamp() }

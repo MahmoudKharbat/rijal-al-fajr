@@ -35,7 +35,7 @@ export function Daily() {
   const pending = date === now.date && windowState(now, season) !== 'after'
   const until = pending ? addDays(date, -1) : date
   const missing = active.filter((s) => !records.has(s.id))
-    .map((s) => ({ s, missed: missedInARow(boards.get(s.id)?.dates ?? [], season.startDate, until) }))
+    .map((s) => ({ s, missed: missedInARow(boards.get(s.id)?.dates ?? [], season.startDate, until, season.skipped) }))
     .sort((a, b) => b.missed - a.missed)
   const count = (p: 'home' | 'mosque') => came.filter((s) => placeOf(records.get(s.id)!.method) === p).length
   const time = (t: Timestamp | null) => {
@@ -52,7 +52,7 @@ export function Daily() {
         <b>{dayName(date)} <bdi>{shortDate(date)}</bdi></b>
         <button disabled={date >= last} onClick={() => setPicked(addDays(date, 1) === last ? undefined : addDays(date, 1))}>التالي</button>
       </div>
-      {error ? <p className="error" role="alert">{error}</p> : loaded?.date !== date ? <p className="hint" role="status">جارٍ التحميل…</p> : <>
+      {season.skipped?.includes(date) ? <p className="hint">هذا اليوم لا يُحسب في المسابقة.</p> : error ? <p className="error" role="alert">{error}</p> : loaded?.date !== date ? <p className="hint" role="status">جارٍ التحميل…</p> : <>
         <p className="places">{(['mosque', 'home'] as const).map((p) => <span key={p}>{PLACE[p]} <b>{count(p)}</b></span>)}</p>
         <section>
           <h2>{pending ? 'لم يسجّلوا بعد' : 'لم يسجّلوا'} <small>{missing.length}</small></h2>

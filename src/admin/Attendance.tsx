@@ -73,7 +73,7 @@ export function Attendance({ student }: { student: Student }) {
       {a.off && <span>أُلغي</span>}
     </span>
   )]))
-  const shownNow = [...days.values()].flat().filter((a) => !a.off && a.method)
+  const shownNow = [...days].flatMap(([d, list]) => (season.skipped?.includes(d) ? [] : list)).filter((a) => !a.off && a.method)
   const count = (p: 'home' | 'mosque') => shownNow.filter((a) => placeOf(a.method!) === p).length
   return (
     <section>
@@ -81,7 +81,7 @@ export function Attendance({ student }: { student: Student }) {
       <p className="hint">في كل يوم آخر إجراء ومن قام به. اضغط على اليوم لرؤية الملاحظة.</p>
       <p className="places">{(['mosque', 'home'] as const).map((p) => <span key={p}>{PLACE[p]} <b>{count(p)}</b></span>)}</p>
       {error && <p className="error" role="alert">{error}</p>}
-      <BoxGrid start={season.startDate} end={season.endDate} today={today} stamped={dates} info={info} onTap={setDay} />
+      <BoxGrid start={season.startDate} end={season.endDate} today={today} stamped={dates} skipped={season.skipped} info={info} onTap={setDay} />
       {day && (
         <div className="dialog" role="dialog" aria-modal="true" aria-label="تفاصيل اليوم">
           <div>

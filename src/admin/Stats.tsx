@@ -15,7 +15,7 @@ export function Stats() {
   const last = today < season.endDate ? today : season.endDate
   const entries = useMemo<Entry[]>(() => students.filter((s) => s.active)
     .map((s) => ({ id: s.id, name: s.fullName, grade: s.grade, dates: boards.get(s.id)?.dates ?? [] })), [students, boards])
-  const days = useMemo(() => perDay(entries, season.startDate, last), [entries, season.startDate, last])
+  const days = useMemo(() => perDay(entries, season.startDate, last, season.skipped), [entries, season.startDate, last, season.skipped])
   // Today joins the averages only after check-in closes, so they do not drop every morning.
   const finished = useMemo(() => days.filter((d) => d.date < today || state === 'after'), [days, today, state])
   const grades = useMemo(() => perGrade(entries, finished.map((d) => d.date)), [entries, finished])
@@ -27,7 +27,7 @@ export function Stats() {
     <>
       <h1>الإحصائيات والترتيب</h1>
       <dl className="tiles">
-        {state !== 'off-season' && <div><dt>حضروا اليوم</dt><dd>{days[days.length - 1].count} <small>من {entries.length}</small></dd></div>}
+        {state !== 'off-season' && state !== 'skipped' && <div><dt>حضروا اليوم</dt><dd>{days[days.length - 1].count} <small>من {entries.length}</small></dd></div>}
         <div><dt>المعدل اليومي</dt><dd>{average.toFixed(1).replace('.0', '')} <small>{percent(average / entries.length)}</small></dd></div>
         <div><dt>أعلى حضور</dt><dd>{best.count} {best.count > 0 && <small>{dayName(best.date)} <bdi>{shortDate(best.date)}</bdi></small>}</dd></div>
       </dl>
@@ -80,10 +80,11 @@ function Days({ days }: { days: { date: string; count: number }[] }) {
 }
 
 function Ranking({ entries, today, grades }: { entries: Entry[]; today: string; grades: string[] }) {
+  const { skipped } = useData().season
   const [by, setBy] = useState<RankBy>('total')
   const [grade, setGrade] = useState('*')
   const [all, setAll] = useState(false)
-  const rows = useMemo(() => leaderboard(entries.filter((e) => grade === '*' || gradeText(e.grade) === grade), today, by), [entries, grade, today, by])
+  const rows = useMemo(() => leaderboard(entries.filter((e) => grade === '*' || gradeText(e.grade) === grade), today, by, skipped), [entries, grade, today, by, skipped])
   const shown = all ? rows : rows.slice(0, TOP)
   return (
     <section>

@@ -39,12 +39,13 @@ export function windowOf(date: string, s: Window): { opens: number; closes: numb
   return { opens, closes }
 }
 
-export type WindowState = 'open' | 'before' | 'after' | 'off-season'
+export type WindowState = 'open' | 'before' | 'after' | 'off-season' | 'skipped'
 export function windowState(
   now: { date: string; minutes: number },
-  s: { startDate: string; endDate: string } & Window,
+  s: { startDate: string; endDate: string; skipped?: string[] } & Window,
 ): WindowState {
   if (!inSeason(now.date, s.startDate, s.endDate)) return 'off-season'
+  if (s.skipped?.includes(now.date)) return 'skipped'
   const { opens, closes } = windowOf(now.date, s)
   if (now.minutes < opens) return 'before'
   if (now.minutes > closes) return 'after'

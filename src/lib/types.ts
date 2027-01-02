@@ -8,6 +8,8 @@ export interface Season {
   homeMode?: boolean
   /** Opening and closing minute per day ('20270102'), when the window follows Fajr and sunrise. Empty or missing: opensMin to closesMin. */
   windows?: Record<string, number[]>
+  /** Exceptional days that are not counted: nobody can record them, and totals, streaks and statistics pass over them. */
+  skipped?: string[]
 }
 export interface Student {
   id: string; fullName: string; grade: string; active: boolean

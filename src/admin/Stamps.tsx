@@ -45,7 +45,7 @@ function Entry({ student, next }: { student: Student; next?: Student }) {
       <a className="back" href="#/stamps">كل الطلاب</a>
       <h1>{student.fullName}</h1>
       <p className="hint">اضغط على يوم فارغ لإضافته، أو على يوم مسجّل لحذفه. {gradeText(student.grade)}{student.grade && ' · '}المسجّل {dates.length}</p>
-      <BoxGrid start={season.startDate} end={season.endDate} today={today} stamped={dates} picked={picked} onTap={toggle} tapStamped />
+      <BoxGrid start={season.startDate} end={season.endDate} today={today} stamped={dates} skipped={season.skipped} picked={picked} onTap={toggle} tapStamped />
       {picked.size > 0 && <label>ملاحظة (اختياري)<input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} autoComplete="off" /></label>}
       {removing && (
         <NoteDialog label="حذف حضور" action="حذف الحضور" danger required onClose={() => setRemoving('')}

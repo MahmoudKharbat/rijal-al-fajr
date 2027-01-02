@@ -41,6 +41,8 @@ Shown on the login page, from `package.json`. Before pushing: `npm version patch
 - The check-in window is either fixed or follows Fajr and sunrise (`windows` on the season, one entry per day, switched in Settings).
   The times are in `src/lib/prayer.ts`, copied from the mosque's yearly MAWAQIT calendar; no outside service is used.
   After changing them, switch the automatic window off and on in Settings. A day without an entry uses the fixed times.
+- An admin can mark exceptional days as not counted in Settings (`skipped` on the season). Nobody can record on them, every screen shows «لا يُحسب»,
+  and totals, statistics, absences and streaks pass over them. Records already made on such a day are kept, and count again if the day is restored.
 - Admins see whether a day was recorded from home (by the student) or at the mosque (by a registrar, or from the old booklet). Corrections count as neither.
 - Students > المتابعة اليومية lists, for any day, who recorded, when and from where, and who has been missing and for how long.
 - Removing attendance always needs a note. Registrars can cancel only what they recorded today; admins can remove any day.

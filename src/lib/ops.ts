@@ -229,3 +229,12 @@ export async function saveDailyWindows(db: Firestore, actor: Actor, windows: Rec
     tx.set(audit, auditEntry(actor, 'daily-windows', `seasons/${SEASON_ID}`, { automatic: !on }, { automatic: on }))
   })
 }
+
+/** Marks a day as not counted, or counts it again. Attendance already recorded on it is kept, but ignored while it is marked. */
+export async function saveSkipped(db: Firestore, actor: Actor, date: string, skip: boolean) {
+  await save(db, async (tx) => {
+    const audit = newAudit(db)
+    tx.update(doc(db, 'seasons', SEASON_ID), { skipped: skip ? arrayUnion(date) : arrayRemove(date), auditId: audit.id })
+    tx.set(audit, auditEntry(actor, 'skip-day', `seasons/${SEASON_ID}`, { date, skipped: !skip }, { date, skipped: skip }))
+  })
+}

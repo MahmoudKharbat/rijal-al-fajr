@@ -1,10 +1,10 @@
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth'
 import { collection, onSnapshot } from 'firebase/firestore'
 import { type FormEvent, useEffect, useState } from 'react'
-import { fromHHMM, toHHMM, windowOf } from '../lib/dates'
+import { dayName, fromHHMM, inSeason, shortDate, toHHMM, windowOf } from '../lib/dates'
 import { auth, createLogin, db } from '../lib/firebase'
 import { seasonWindows } from '../lib/prayer'
-import { saveDailyWindows, saveHomeMode, saveStaff, saveWindow } from '../lib/ops'
+import { saveDailyWindows, saveHomeMode, saveSkipped, saveStaff, saveWindow } from '../lib/ops'
 import { useData, useNow } from '../lib/store'
 import type { Role, Staff } from '../lib/types'
 import { errorText } from '../ui/errors'
@@ -31,6 +31,7 @@ export function Settings() {
       <h1>الإعدادات</h1>
       <WindowForm />
       <HomeMode />
+      <SkippedDays />
       <Users />
       <PasswordForm />
     </>
@@ -93,6 +94,38 @@ function HomeMode() {
       <h2>التسجيل من البيت <small>{on ? 'مفتوح' : 'متوقف'}</small></h2>
       <p className="hint">عند فتحه يسجّل الطالب صلاة الفجر بنفسه من رابطه، لليوم الحالي فقط وضمن وقت التسجيل أعلاه. يبقى المسح والختم بالاسم كما هما، وعند إيقافه يبقى ما سُجّل محفوظًا.</p>
       <button className={on ? '' : 'primary'} disabled={f.busy}>{on ? 'إيقاف التسجيل من البيت' : 'فتح التسجيل من البيت'}</button>{f.note}
+    </form>
+  )
+}
+
+/** For exceptional days, when nobody could pray as usual. */
+function SkippedDays() {
+  const { season, actor } = useData()
+  const days = [...(season.skipped ?? [])].sort()
+  const [error, setError] = useState('')
+  const f = useForm(async (d) => {
+    const date = String(d.get('date'))
+    if (!inSeason(date, season.startDate, season.endDate)) return 'اختر يومًا من أيام المسابقة.'
+    await saveSkipped(db, actor, date, true)
+    return `يوم ${dayName(date)} ${shortDate(date)} لا يُحسب الآن.`
+  })
+  async function restore(date: string) {
+    setError('')
+    try { await saveSkipped(db, actor, date, false) } catch (e) { setError(errorText(e)) }
+  }
+  return (
+    <form className="card" onSubmit={f.onSubmit}>
+      <h2>أيام لا تُحسب</h2>
+      <p className="hint">لا يمكن التسجيل في هذه الأيام، ولا تدخل في المجموع ولا الإحصائيات ولا الغياب، ولا تقطع الأيام المتتالية.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      {days.length > 0 && <ul className="list">
+        {days.map((d) => (
+          <li key={d}><span><b>{dayName(d)} <bdi>{shortDate(d)}</bdi></b></span>
+            <button type="button" aria-label={`احتساب ${dayName(d)} ${shortDate(d)}`} onClick={() => restore(d)}>احتسابه من جديد</button></li>
+        ))}
+      </ul>}
+      <label>اليوم<input type="date" name="date" min={season.startDate} max={season.endDate} required /></label>
+      <button className="primary" disabled={f.busy}>عدم احتساب هذا اليوم</button>{f.note}
     </form>
   )
 }

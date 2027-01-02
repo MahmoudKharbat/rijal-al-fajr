@@ -17,7 +17,7 @@ export function HomeCheckIn({ viewToken, board, season }: { viewToken: string; b
   const [error, setError] = useState('')
   if (!season.homeMode || season.locked || state === 'off-season') return null
   const { opens, closes } = windowOf(now.date, season), word = wordOf(now.date, season.startDate)
-  const streak = currentStreak(board.dates, now.date)
+  const streak = currentStreak(board.dates, now.date, season.skipped)
   const done = board.dates.includes(now.date)
 
   async function save() {
@@ -28,7 +28,8 @@ export function HomeCheckIn({ viewToken, board, season }: { viewToken: string; b
   return (
     <section className="home">
       <h2>{dayName(now.date)} <bdi>{shortDate(now.date)}</bdi></h2>
-      {done ? <>
+      {state === 'skipped' ? <p>هذا اليوم لا يُحسب في المسابقة، ولا يقطع أيامك المتتالية.</p>
+        : done ? <>
           <p className="home-done" role="status">✓ تقبّل الله! سُجّلت صلاة الفجر اليوم.</p>
           <p>{streak > 1 ? <>على التوالي: <b>{daysText(streak)}</b>. واصل!</> : 'بداية طيبة! صلِّ الفجر غدًا لتبدأ سلسلة أيام متتالية.'}</p>
           <p className="word">{word.text}<small>{word.source}</small></p>

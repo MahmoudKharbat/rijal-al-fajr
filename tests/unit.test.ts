@@ -93,6 +93,15 @@ describe('streaks', () => {
     expect(longestStreak([])).toBe(0)
     expect(longestStreak(['2027-01-01', '2026-12-30', '2026-12-31', '2026-12-31', '2026-12-12', '2026-12-13'])).toBe(3)
   })
+  it('passes over days that are not counted', () => {
+    const d = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-03'], off = ['2027-01-02']
+    expect([longestStreak(d), longestStreak(d, off)]).toEqual([3, 4])
+    expect([currentStreak(d, '2027-01-03'), currentStreak(d, '2027-01-03', off)]).toEqual([1, 4])
+    expect(currentStreak(d.slice(0, 3), '2027-01-03', off)).toBe(3)
+    expect(missedInARow(d.slice(0, 3), S, '2027-01-02', off)).toBe(0)
+    expect(missedInARow(d.slice(0, 3), S, '2027-01-04', off)).toBe(2)
+    expect(missedInARow([], S, S, [S])).toBe(0)
+  })
   it('keeps the current streak alive until today is missed', () => {
     const d = ['2026-12-26', '2026-12-27', '2026-12-28']
     expect(currentStreak(d, '2026-12-28')).toBe(3)
@@ -112,6 +121,12 @@ describe('statistics', () => {
   it('ranks by total, breaks ties by streak, and shares equal places', () => {
     expect(places('total')).toEqual(['1b', '1c', '3a', '4d'])
     expect(places('longest', [...list, e('f', '', '2026-12-12', '2026-12-13', '2026-12-15', '2026-12-16')])).toEqual(['1b', '1c', '3f', '4a', '5d'])
+  })
+  it('leaves days that are not counted out of the statistics', () => {
+    expect(perDay(list, S, '2026-12-16', ['2026-12-15']).map((d) => d.date.slice(8))).toEqual(['12', '13', '14', '16'])
+    expect(leaderboard(list, '2026-12-16', 'longest', ['2026-12-13', '2026-12-15'])[0].id).toBe('a')
+    const s = { startDate: S, endDate: E, opensMin: 0, closesMin: 1439, skipped: ['2027-01-02'] }
+    expect([windowState({ date: '2027-01-02', minutes: 330 }, s), windowState({ date: '2027-01-03', minutes: 330 }, s)]).toEqual(['skipped', 'open'])
   })
   it('counts each day, including empty ones', () => {
     expect(perDay(list, S, '2026-12-16').map((d) => d.count)).toEqual([3, 2, 3, 0, 1])
