@@ -11,7 +11,8 @@ export function Students() {
     <>
       <h1>الطلاب <small>{students.filter((s) => s.active).length}</small></h1>
       <div className="row">
-        <a className="btn primary" href="#/students/new">إضافة طالب</a>
+        <a className="btn primary" href="#/students/daily">المتابعة اليومية</a>
+        <a className="btn" href="#/students/new">إضافة طالب</a>
         {students.some((s) => s.active) && <a className="btn" href="#/students/cards">طباعة البطاقات</a>}
       </div>
       {students.length > 0 && <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالاسم" aria-label="ابحث بالاسم" />}

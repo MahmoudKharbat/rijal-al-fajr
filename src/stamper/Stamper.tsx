@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { matchesName } from '../lib/arabic'
-import { boxNumber, dayName, shortDate, toHHMM, windowState } from '../lib/dates'
+import { boxNumber, dayName, shortDate, toHHMM, windowOf, windowState } from '../lib/dates'
 import { useData, useNow } from '../lib/store'
 import type { Student } from '../lib/types'
 import { gradeText } from '../lib/grades'
@@ -56,7 +56,7 @@ export function Stamper() {
         <div className="count"><b>{count}</b><span>حضروا اليوم</span></div>
       </header>
 
-      {open ? <Camera paused={busy || !!result} onCode={onCode} /> : <Closed state={locked ? 'locked' : state} opens={season.opensMin} closes={season.closesMin} />}
+      {open ? <Camera paused={busy || !!result} onCode={onCode} /> : <Closed state={locked ? 'locked' : state} {...windowOf(now.date, season)} />}
 
       <section className="search">
         {open && <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ابحث بالاسم" aria-label="ابحث بالاسم" enterKeyHint="search" />}

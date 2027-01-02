@@ -32,13 +32,21 @@ export const toHHMM = (min: number) =>
   `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 export const fromHHMM = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5))
 
+interface Window { opensMin: number; closesMin: number; windows?: Record<string, number[]> }
+/** The check-in window of one day. The same choice is made in firestore.rules. */
+export function windowOf(date: string, s: Window): { opens: number; closes: number } {
+  const [opens, closes] = s.windows?.[date.replaceAll('-', '')] ?? [s.opensMin, s.closesMin]
+  return { opens, closes }
+}
+
 export type WindowState = 'open' | 'before' | 'after' | 'off-season'
 export function windowState(
   now: { date: string; minutes: number },
-  s: { startDate: string; endDate: string; opensMin: number; closesMin: number },
+  s: { startDate: string; endDate: string } & Window,
 ): WindowState {
   if (!inSeason(now.date, s.startDate, s.endDate)) return 'off-season'
-  if (now.minutes < s.opensMin) return 'before'
-  if (now.minutes > s.closesMin) return 'after'
+  const { opens, closes } = windowOf(now.date, s)
+  if (now.minutes < opens) return 'before'
+  if (now.minutes > closes) return 'after'
   return 'open'
 }

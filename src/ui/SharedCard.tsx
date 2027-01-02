@@ -6,12 +6,14 @@ import { SEASON_ID } from '../lib/ops'
 import { confirmed, known, useNow, useSlow } from '../lib/store'
 import type { Board, Season } from '../lib/types'
 import { BoxGrid } from './BoxGrid'
+import { HomeCheckIn } from './HomeCheckIn'
 import { gradeText } from '../lib/grades'
 
 const isToken = (t?: string) => !!t && /^[\w-]{22,64}$/.test(t)
 
 /**
- * Opened by students and parents from WhatsApp, without a login. View only: the rules refuse any write from here.
+ * Opened by students and parents from WhatsApp, without a login.
+ * View only, except in home mode: then the rules let the student record today's prayer, and nothing else.
  * oldCard is the code inside links sent before short links existed.
  */
 export default function SharedCard({ viewToken, oldCard }: { viewToken?: string; oldCard?: string }) {
@@ -41,6 +43,7 @@ export default function SharedCard({ viewToken, oldCard }: { viewToken?: string;
     <main className="notice shared">
       <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
       <h1>مسابقة رجال الفجر</h1>
+      {board && season && <HomeCheckIn viewToken={viewToken!} board={board} season={season} />}
       {card && src && <>
         <img className="shared-qr" src={src} alt="رمز البطاقة" />
         <p>أظهر هذا الرمز عند تسجيل الحضور.</p>

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { matchesName, normalize } from '../src/lib/arabic'
-import { boxNumber, dayName, inSeason, localTime, seasonDates, windowState } from '../src/lib/dates'
+import { boxNumber, dayName, inSeason, localTime, seasonDates, toHHMM, windowOf, windowState } from '../src/lib/dates'
 import { gradeText, knownGrade } from '../src/lib/grades'
 import { leaderboard, perDay, perGrade } from '../src/lib/stats'
-import { currentStreak, longestStreak } from '../src/lib/streak'
+import { prayerTimes, seasonWindows } from '../src/lib/prayer'
+import { currentStreak, daysText, longestStreak, missedInARow } from '../src/lib/streak'
+import { wordOf, WORDS } from '../src/lib/words'
 import { newToken } from '../src/lib/ops'
 import { cardLink, whatsappLink, whatsappNumber } from '../src/lib/whatsapp'
 
@@ -45,7 +47,48 @@ describe('Asia/Jerusalem day', () => {
   })
 })
 
+describe('window that follows Fajr and sunrise', () => {
+  const season = { startDate: S, endDate: E, utcOffsetMin: 120, opensMin: 300, closesMin: 390 }
+  it("has the mosque's calendar times", () => {
+    const hm = (d: string) => { const t = prayerTimes(d)!; return [t.fajr, t.sunrise].map(toHHMM) }
+    expect(hm('2027-01-01')).toEqual(['05:13', '06:37'])
+    expect(hm('2027-01-20')).toEqual(['05:14', '06:36'])
+    expect(hm('2027-01-31')).toEqual(['05:10', '06:32'])
+    expect(hm('2027-02-05')).toEqual(['05:07', '06:28'])
+    expect(prayerTimes('2026-12-31')).toBeUndefined()
+  })
+  it('covers every day from 1 January to the end, changing slowly', () => {
+    const w = Object.values(seasonWindows(season))
+    expect(w).toHaveLength(36)
+    w.forEach(([o, c], i) => {
+      expect(c - o).toBeGreaterThan(75); expect(c - o).toBeLessThan(90)
+      if (i) expect(Math.abs(o - w[i - 1][0]) + Math.abs(c - w[i - 1][1])).toBeLessThanOrEqual(2)
+    })
+  })
+  it("uses the day's own times when there are any, otherwise the fixed ones", () => {
+    const auto = { ...season, windows: seasonWindows(season) }
+    expect(windowOf('2027-01-02', auto)).toEqual({ opens: 313, closes: 396 })
+    expect(windowOf('2026-12-31', auto)).toEqual({ opens: 300, closes: 390 })
+    expect(windowOf('2027-01-02', { ...season, windows: {} })).toEqual({ opens: 300, closes: 390 })
+    expect(windowState({ date: '2027-01-02', minutes: 312 }, auto)).toBe('before')
+    expect(windowState({ date: '2027-01-02', minutes: 396 }, auto)).toBe('open')
+    expect(windowState({ date: '2027-01-02', minutes: 397 }, auto)).toBe('after')
+  })
+})
+
+it('shows one saying per day, in turn', () => {
+  expect(wordOf(S, S)).toBe(WORDS[0])
+  expect(seasonDates(S, E).every((d) => wordOf(d, S))).toBe(true)
+})
+
 describe('streaks', () => {
+  it('counts days missed in a row, not before the season', () => {
+    expect(missedInARow([], S, '2026-12-14')).toBe(3)
+    expect(missedInARow(['2026-12-12'], S, '2026-12-14')).toBe(2)
+    expect(missedInARow(['2026-12-14'], S, '2026-12-14')).toBe(0)
+    expect(missedInARow([], S, '2026-12-11')).toBe(0)
+    expect([1, 2, 3, 10, 11, 56].map(daysText)).toEqual(['يوم واحد', 'يومان', '3 أيام', '10 أيام', '11 يومًا', '56 يومًا'])
+  })
   it('finds the longest run across months, ignoring order and repeats', () => {
     expect(longestStreak([])).toBe(0)
     expect(longestStreak(['2027-01-01', '2026-12-30', '2026-12-31', '2026-12-31', '2026-12-12', '2026-12-13'])).toBe(3)

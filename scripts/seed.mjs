@@ -9,7 +9,7 @@ import { randomBytes, scryptSync } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { initializeApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from 'firebase/auth'
-import { collection, connectFirestoreEmulator, doc, getDoc, getFirestore, serverTimestamp, writeBatch } from 'firebase/firestore'
+import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, serverTimestamp, writeBatch } from 'firebase/firestore'
 
 const local = process.argv.includes('--local')
 const email = 'admin@staff.rijal-al-fajr.invalid'
@@ -72,4 +72,8 @@ if (!(await getDoc(doc(db, 'seasons', '2026'))).exists()) {
   await batch.commit()
   console.log('Season and owner profile created.')
 } else console.log('Already set up; nothing changed.')
+if (local) {
+  console.log('Staff:   http://localhost:5173/   admin / local-admin-1\nStudents:')
+  for (const b of (await getDocs(collection(db, 'boards'))).docs) console.log(`  http://localhost:5173/#${b.id}/   ${b.data().name}`)
+}
 process.exit(0)

@@ -57,6 +57,21 @@ service cloud.firestore {
     }
     function minuteOfDay(t) { return local(t).hours() * 60 + local(t).minutes(); }
 
+    // The window of that day: its own times when it follows Fajr and sunrise, otherwise the fixed ones.
+    function inWindow(t) {
+      let d = local(t);
+      let w = season().get('windows', {}).get(string(d.year() * 10000 + d.month() * 100 + d.day()), [season().opensMin, season().closesMin]);
+      return minuteOfDay(t) >= w[0] && minuteOfDay(t) <= w[1];
+    }
+
+    // ---- home mode: temporary, switched on and off by an admin in the settings ----
+    // While it is on, a student may record today's prayer from their own page, without a login.
+    // Only the server's clock counts here, so changing the phone's clock does not help.
+    function homeOpen() {
+      return season().get('homeMode', false) == true && season().locked == false
+        && inWindow(request.time);
+    }
+
     match /seasons/{id} {
       // Public: only the competition's name, dates and times. The parent page needs the dates.
       allow get: if true;
@@ -119,8 +134,18 @@ service cloud.firestore {
           && d.scannedAt > request.time - duration.value(10, 'm')
           && d.scannedAt < request.time + duration.value(10, 'm')
           && local(d.scannedAt).date() == day(d.date)
-          && minuteOfDay(d.scannedAt) >= season().opensMin
-          && minuteOfDay(d.scannedAt) <= season().closesMin;
+          && inWindow(d.scannedAt);
+      }
+      // The permission is knowing the student's link: the same commit must change boards/{viewToken}.
+      function homeCheckIn(d) {
+        return homeOpen()
+          && id == attId(d.date, d.studentId)
+          && d.keys().hasOnly(['studentId', 'date', 'method', 'recordedBy', 'scannedAt', 'createdAt'])
+          && d.method == 'home' && d.recordedBy == 'student'
+          && d.scannedAt == request.time && d.createdAt == request.time
+          && inSeason(d.date) && day(d.date) == local(request.time).date()
+          && student(d.studentId).active == true
+          && boardAfter(d.studentId).dates.hasAny([d.date]);
       }
       function adminEntry(d) {
         return isAdmin()
@@ -145,6 +170,7 @@ service cloud.firestore {
       allow list: if isAdmin() || (isStaff() && resource.data.recordedBy == request.auth.uid);
       allow create: if base(request.resource.data)
         && (liveCheckIn(request.resource.data) || adminEntry(request.resource.data));
+      allow create: if homeCheckIn(request.resource.data);
       // No updates, ever: this is what rejects a duplicate check-in.
       allow delete: if deletingStudent(resource.data.studentId);
       allow delete: if removedFromBoard()
@@ -177,6 +203,10 @@ service cloud.firestore {
         || (isStaff()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dates', 'lastDate', 'auditId'])
           && (added(resource.data, request.resource.data) || removed(resource.data, request.resource.data)));
+      // A student at home: one day is added, and homeCheckIn above decides whether that day is allowed.
+      allow update: if homeOpen()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dates', 'lastDate'])
+        && added(resource.data, request.resource.data);
     }
 
     match /audit/{id} {

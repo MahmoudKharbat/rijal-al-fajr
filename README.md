@@ -11,7 +11,7 @@ Needs Node 24+, Java 21+ and the Firebase CLI.
 ```sh
 npm install
 npm run emulators              # terminal 1
-node scripts/seed.mjs --local  # terminal 2: sample data, login admin / local-admin-1
+node scripts/seed.mjs --local  # terminal 2: sample data; prints the admin login and the students' links
 npm run dev:local
 ```
 
@@ -34,6 +34,15 @@ Shown on the login page, from `package.json`. Before pushing: `npm version patch
 - `boards/{viewToken}` holds each student's list of dates and always changes in the same commit as the attendance record.
 - A student's WhatsApp link (`https://rijalfajr.web.app/#{viewToken}/`) opens a page without a login: the QR and a view-only history.
   Anyone who has the link can see it. A card's code cannot be replaced.
+- **Home mode** (temporary, for when students cannot reach the mosque): an admin switches it on and off in Settings (`homeMode` on the season).
+  While it is on, the student's page has a button that records today's prayer, once, inside the check-in window by the server's clock.
+  These records have method `home`, so they can always be told apart. Registrars' screens do not change. Switching it off keeps all records.
+  Anyone who has the link can press the button, so it rests on trust; an admin can cancel a day.
+- The check-in window is either fixed or follows Fajr and sunrise (`windows` on the season, one entry per day, switched in Settings).
+  The times are in `src/lib/prayer.ts`, copied from the mosque's yearly MAWAQIT calendar; no outside service is used.
+  After changing them, switch the automatic window off and on in Settings. A day without an entry uses the fixed times.
+- Admins see whether a day was recorded from home (by the student) or at the mosque (by a registrar, or from the old booklet). Corrections count as neither.
+- Students > المتابعة اليومية lists, for any day, who recorded, when and from where, and who has been missing and for how long.
 - Removing attendance always needs a note. Registrars can cancel only what they recorded today; admins can remove any day.
   Each day on the student's page shows the latest action (time and username); a tap shows all of them with notes. Admins only.
 - `contacts` holds phone numbers and is readable by admins only.

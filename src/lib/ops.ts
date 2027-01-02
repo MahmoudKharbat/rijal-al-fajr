@@ -3,7 +3,7 @@ import {
   type Firestore, type Transaction, arrayRemove, arrayUnion, collection, doc, getDocFromServer,
   runTransaction, serverTimestamp, Timestamp,
 } from 'firebase/firestore'
-import type { Actor, Method, Role, Season, Student } from './types'
+import type { Actor, Board, Method, Role, Season, Student } from './types'
 
 export const SEASON_ID = '2026'
 export const attendanceId = (date: string, studentId: string) => `${SEASON_ID}_${date}_${studentId}`
@@ -68,6 +68,20 @@ export async function checkIn(
     if ((e as { code?: string }).code === 'permission-denied' && (await limited(() => getDocFromServer(ref), 5_000)).exists()) return 'duplicate'
     throw e
   }
+}
+
+/** Home mode: the student records today from their own page, without a login. The rules check the time by the server's clock. */
+export async function homeCheckIn(db: Firestore, viewToken: string, date: string): Promise<'ok' | 'duplicate'> {
+  return save(db, async (tx) => {
+    const ref = doc(db, 'boards', viewToken)
+    const { studentId, dates } = (await tx.get(ref)).data() as Board
+    if (dates.includes(date)) return 'duplicate'
+    tx.set(doc(db, 'attendance', attendanceId(date, studentId)), {
+      studentId, date, method: 'home', recordedBy: 'student', scannedAt: serverTimestamp(), createdAt: serverTimestamp(),
+    })
+    tx.update(ref, { dates: arrayUnion(date), lastDate: date })
+    return 'ok'
+  })
 }
 
 /** Removes one attendance record: a registrar's undo or an admin's correction. The rules require a reason. */
@@ -196,5 +210,22 @@ export async function saveWindow(db: Firestore, actor: Actor, season: Season, op
     tx.update(doc(db, 'seasons', SEASON_ID), { opensMin, closesMin, auditId: audit.id })
     tx.set(audit, auditEntry(actor, 'edit-season', `seasons/${SEASON_ID}`,
       { opensMin: season.opensMin, closesMin: season.closesMin }, { opensMin, closesMin }))
+  })
+}
+
+export async function saveHomeMode(db: Firestore, actor: Actor, homeMode: boolean) {
+  await save(db, async (tx) => {
+    const audit = newAudit(db)
+    tx.update(doc(db, 'seasons', SEASON_ID), { homeMode, auditId: audit.id })
+    tx.set(audit, auditEntry(actor, 'home-mode', `seasons/${SEASON_ID}`, { homeMode: !homeMode }, { homeMode }))
+  })
+}
+
+/** Saves the window of each day, or removes them all ({}) to return to the fixed times. */
+export async function saveDailyWindows(db: Firestore, actor: Actor, windows: Record<string, number[]>) {
+  await save(db, async (tx) => {
+    const audit = newAudit(db), on = Object.keys(windows).length > 0
+    tx.update(doc(db, 'seasons', SEASON_ID), { windows, auditId: audit.id })
+    tx.set(audit, auditEntry(actor, 'daily-windows', `seasons/${SEASON_ID}`, { automatic: !on }, { automatic: on }))
   })
 }

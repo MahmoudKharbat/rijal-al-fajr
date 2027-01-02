@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import {
-  collection, deleteDoc, doc, type Firestore, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where,
+  collection, deleteDoc, doc, type Firestore, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { addDays, localTime } from '../src/lib/dates'
@@ -101,6 +101,91 @@ describe('check-in', () => {
     await assertFails(setDoc(doc(db, 'attendance', ops.attendanceId(today, s.id)), {
       studentId: s.id, date: today, method: 'manual', recordedBy: S1.uid, scannedAt: Timestamp.now(), createdAt: serverTimestamp(),
     }))
+  })
+})
+
+describe('home mode', () => {
+  const visitor = () => env.unauthenticatedContext().firestore() as unknown as Firestore
+  const closeWindow = () => setSeason(localTime().minutes > 720 ? { opensMin: 0, closesMin: 60 } : { opensMin: 1380, closesMin: 1439 })
+
+  it('is off until an admin switches it on, and off again afterwards', async () => {
+    const s = await student()
+    await assertFails(ops.homeCheckIn(visitor(), s.viewToken, today))
+    await assertFails(ops.saveHomeMode(as(S1.uid), S1, true))
+    await assertFails(ops.saveHomeMode(visitor(), { uid: 'x', name: '' }, true))
+    await ops.saveHomeMode(as(A.uid), A, true)
+    expect(await ops.homeCheckIn(visitor(), s.viewToken, today)).toBe('ok')
+    await ops.saveHomeMode(as(A.uid), A, false)
+    expect((await board(s)).dates).toEqual([today])
+    await ops.removeAttendance(as(A.uid), A, s, today, 'correction', 'لم يصلِّ')
+    await assertFails(ops.homeCheckIn(visitor(), s.viewToken, today))
+  })
+  it('records once, marked as home, and agrees with the registrars', async () => {
+    const s = await student()
+    await setSeason({ homeMode: true })
+    expect(await ops.homeCheckIn(visitor(), s.viewToken, today)).toBe('ok')
+    expect(await ops.homeCheckIn(visitor(), s.viewToken, today)).toBe('duplicate')
+    expect(await ops.checkIn(as(S1.uid), S1, s, 'qr', today)).toBe('duplicate')
+    const saved = (await getDocs(collection(as(A.uid), 'attendance'))).docs.map((d) => d.data())
+    expect(saved.map((d) => [d.method, d.recordedBy, d.date])).toEqual([['home', 'student', today]])
+    await assertFails(ops.removeAttendance(as(S1.uid), S1, s, today, 'undo', 'خطأ'))
+  })
+  it('registrars still check in as before, and the student then sees it as done', async () => {
+    const s = await student()
+    await setSeason({ homeMode: true })
+    expect(await ops.checkIn(as(S1.uid), S1, s, 'qr', today)).toBe('ok')
+    expect(await ops.homeCheckIn(visitor(), s.viewToken, today)).toBe('duplicate')
+  })
+  it('accepts only today, inside the window, in an unlocked season, for an active student', async () => {
+    const s = await student(), db = visitor()
+    await setSeason({ homeMode: true, endDate: addDays(today, 5) })
+    await assertFails(ops.homeCheckIn(db, s.viewToken, addDays(today, -1)))
+    await assertFails(ops.homeCheckIn(db, s.viewToken, addDays(today, 1)))
+    await closeWindow()
+    await assertFails(ops.homeCheckIn(db, s.viewToken, today))
+    await setSeason({ opensMin: 0, closesMin: 1439, locked: true })
+    await assertFails(ops.homeCheckIn(db, s.viewToken, today))
+    await setSeason({ locked: false, endDate: addDays(today, -1) })
+    await assertFails(ops.homeCheckIn(db, s.viewToken, today))
+    await setSeason({ endDate: today })
+    await seed((d) => updateDoc(doc(d, 'students', s.id), { active: false }))
+    await assertFails(ops.homeCheckIn(db, s.viewToken, today))
+    expect(await records()).toBe(0)
+  })
+  it("follows the day's own window when there is one, for students and registrars", async () => {
+    const s = await student(), key = today.replaceAll('-', ''), m = localTime().minutes
+    const shut = m > 720 ? [0, 60] : [1380, 1439]
+    await setSeason({ homeMode: true })
+    await assertFails(ops.saveDailyWindows(as(S1.uid), S1, { [key]: [0, 1439] }))
+    await ops.saveDailyWindows(as(A.uid), A, { [key]: shut })
+    await assertFails(ops.homeCheckIn(visitor(), s.viewToken, today))
+    await assertFails(ops.checkIn(as(S1.uid), S1, s, 'qr', today))
+    await ops.saveDailyWindows(as(A.uid), A, { [key]: [0, 1439] })
+    await closeWindow() // the fixed times no longer matter
+    expect(await ops.homeCheckIn(visitor(), s.viewToken, today)).toBe('ok')
+    await ops.removeAttendance(as(A.uid), A, s, today, 'correction', 'x')
+    await ops.saveDailyWindows(as(A.uid), A, {})
+    await assertFails(ops.homeCheckIn(visitor(), s.viewToken, today))
+  })
+  it('opens nothing else to people without a login', async () => {
+    const s = await student(), db = visitor(), ref = doc(db, 'boards', s.viewToken)
+    const record = { studentId: s.id, date: today, method: 'home', recordedBy: 'student', scannedAt: serverTimestamp(), createdAt: serverTimestamp() }
+    await setSeason({ homeMode: true })
+    // Without the link, or in halves, or under another name, nothing is saved.
+    await assertFails(setDoc(doc(db, 'attendance', ops.attendanceId(today, s.id)), record))
+    await assertFails(updateDoc(ref, { dates: [today], lastDate: today }))
+    await assertFails(updateDoc(ref, { name: 'x' }))
+    for (const change of [{ recordedBy: S1.uid }, { method: 'manual' }, { scannedAt: null }, { note: 'x' }]) {
+      const batch = writeBatch(db)
+      batch.set(doc(db, 'attendance', ops.attendanceId(today, s.id)), { ...record, ...change })
+      batch.update(ref, { dates: [today], lastDate: today })
+      await assertFails(batch.commit())
+    }
+    await assertFails(getDocs(collection(db, 'boards')))
+    await assertFails(getDocs(collection(db, 'attendance')))
+    await ops.homeCheckIn(db, s.viewToken, today)
+    await assertFails(updateDoc(ref, { dates: [], lastDate: today }))
+    await assertFails(deleteDoc(doc(db, 'attendance', ops.attendanceId(today, s.id))))
   })
 })
 

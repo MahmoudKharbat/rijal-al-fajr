@@ -1,10 +1,11 @@
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth'
 import { collection, onSnapshot } from 'firebase/firestore'
 import { type FormEvent, useEffect, useState } from 'react'
-import { fromHHMM, toHHMM } from '../lib/dates'
+import { fromHHMM, toHHMM, windowOf } from '../lib/dates'
 import { auth, createLogin, db } from '../lib/firebase'
-import { saveStaff, saveWindow } from '../lib/ops'
-import { useData } from '../lib/store'
+import { seasonWindows } from '../lib/prayer'
+import { saveDailyWindows, saveHomeMode, saveStaff, saveWindow } from '../lib/ops'
+import { useData, useNow } from '../lib/store'
 import type { Role, Staff } from '../lib/types'
 import { errorText } from '../ui/errors'
 
@@ -29,6 +30,7 @@ export function Settings() {
     <>
       <h1>الإعدادات</h1>
       <WindowForm />
+      <HomeMode />
       <Users />
       <PasswordForm />
     </>
@@ -43,7 +45,24 @@ function WindowForm() {
     await saveWindow(db, actor, season, opens, closes)
     return 'حُفظ وقت التسجيل.'
   })
+  const { date } = useNow(), auto = Object.keys(season.windows ?? {}).length > 0
+  const follow = useForm(async () => {
+    await saveDailyWindows(db, actor, auto ? {} : seasonWindows(season))
+    return auto ? 'عاد الوقت الثابت.' : 'صار الوقت يتبع الفجر والشروق كل يوم.'
+  })
+  if (auto) {
+    const w = windowOf(date, season)
+    return (
+      <form className="card" onSubmit={follow.onSubmit}>
+        <h2>وقت التسجيل <small>تلقائي</small></h2>
+        <p>اليوم من <b><bdi>{toHHMM(w.opens)}</bdi></b> حتى <b><bdi>{toHHMM(w.closes)}</bdi></b></p>
+        <p className="hint">يبدأ التسجيل مع أذان الفجر وينتهي قبل الشروق بدقيقة، ويتغير وحده كل يوم للطلاب والمسجّلين.</p>
+        <button disabled={follow.busy}>العودة إلى وقت ثابت (<bdi>{toHHMM(season.opensMin)} - {toHHMM(season.closesMin)}</bdi>)</button>{follow.note}
+      </form>
+    )
+  }
   return (
+    <>
     <form className="card" onSubmit={f.onSubmit}>
       <h2>وقت التسجيل</h2>
       <div className="pair" key={`${season.opensMin}-${season.closesMin}`}>
@@ -51,6 +70,29 @@ function WindowForm() {
         <label>حتى<input type="time" name="closes" defaultValue={toHHMM(season.closesMin)} required /></label>
       </div>
       <button className="primary" disabled={f.busy}>حفظ الوقت</button>{f.note}
+    </form>
+    <form className="card" onSubmit={follow.onSubmit}>
+      <h2>وقت يتبع الفجر والشروق</h2>
+      <p className="hint">بدل الوقت الثابت، يبدأ التسجيل كل يوم مع أذان الفجر وينتهي قبل الشروق، للطلاب والمسجّلين.</p>
+      <button className="primary" disabled={follow.busy}>تفعيل الوقت التلقائي</button>{follow.note}
+    </form>
+    </>
+  )
+}
+
+/** Temporary way of recording while students cannot reach the mosque. Registrars' screens work the same either way. */
+function HomeMode() {
+  const { season, actor } = useData()
+  const on = !!season.homeMode
+  const f = useForm(async () => {
+    await saveHomeMode(db, actor, !on)
+    return on ? 'أُوقف التسجيل من البيت.' : 'فُتح التسجيل من البيت.'
+  })
+  return (
+    <form className="card" onSubmit={f.onSubmit}>
+      <h2>التسجيل من البيت <small>{on ? 'مفتوح' : 'متوقف'}</small></h2>
+      <p className="hint">عند فتحه يسجّل الطالب صلاة الفجر بنفسه من رابطه، لليوم الحالي فقط وضمن وقت التسجيل أعلاه. يبقى المسح والختم بالاسم كما هما، وعند إيقافه يبقى ما سُجّل محفوظًا.</p>
+      <button className={on ? '' : 'primary'} disabled={f.busy}>{on ? 'إيقاف التسجيل من البيت' : 'فتح التسجيل من البيت'}</button>{f.note}
     </form>
   )
 }

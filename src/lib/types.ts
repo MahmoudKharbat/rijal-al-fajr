@@ -1,9 +1,13 @@
 export type Role = 'admin' | 'stamper'
-export type Method = 'qr' | 'manual' | 'import' | 'correction'
+export type Method = 'qr' | 'manual' | 'import' | 'correction' | 'home'
 
 export interface Season {
   name: string; startDate: string; endDate: string
   opensMin: number; closesMin: number; utcOffsetMin: number; locked: boolean
+  /** Temporary: students record the prayer from their own page. Missing means off. */
+  homeMode?: boolean
+  /** Opening and closing minute per day ('20270102'), when the window follows Fajr and sunrise. Empty or missing: opensMin to closesMin. */
+  windows?: Record<string, number[]>
 }
 export interface Student {
   id: string; fullName: string; grade: string; active: boolean

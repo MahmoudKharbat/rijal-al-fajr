@@ -1,7 +1,7 @@
 import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { matchesName } from '../lib/arabic'
-import { windowState } from '../lib/dates'
+import { windowOf, windowState } from '../lib/dates'
 import { db } from '../lib/firebase'
 import { removeAttendance } from '../lib/ops'
 import { useData, useNow } from '../lib/store'
@@ -53,7 +53,7 @@ export function ByName() {
     <main className="admin with-tabs">
       <h1>ختم بالاسم</h1>
       {open ? <p className="hint">للطالب الذي نسي بطاقته: ابحث عن اسمه واضغط «حضر».</p>
-        : <Closed state={locked ? 'locked' : state} opens={season.opensMin} closes={season.closesMin} />}
+        : <Closed state={locked ? 'locked' : state} {...windowOf(now.date, season)} />}
       {admin && <p className="hint">لإضافة أيام سابقة أو حذفها، اضغط على اسم الطالب.</p>}
       {message && <p className="hint" role="status">{message}</p>}
       {(open || admin || listed.length > 0) && <>
